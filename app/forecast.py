@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from sqlmodel import Session, select
 
@@ -144,6 +144,16 @@ def bill_schedule(session: Session, start: date, end: date, today: date, paused:
     return out
 
 
+def weekends_left(today: date, payday: date) -> tuple[int, int]:
+    """Weekends still to come before payday: (weekends, weekend days), counting today and leaving out payday.
+
+    A weekend counts if any of its Saturday or Sunday is still ahead, so on a Sunday this one counts too,
+    and a Saturday payday's weekend doesn't, because the pay is in by then."""
+    days = [today + timedelta(n) for n in range(max((payday - today).days, 0))]
+    weekend = [d for d in days if d.weekday() >= 5]
+    return len({d.isocalendar()[:2] for d in weekend}), len(weekend)
+
+
 def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     offset = min(offset, 0)
     is_past = offset < 0
@@ -152,6 +162,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     start, payday = pay_period(today, cycle, offset=offset)
     period_days = (payday - start).days
     days_left = 0 if is_past else max((payday - today).days, 1)  # includes today, excludes payday
+    weekends, weekend_days = (0, 0) if is_past else weekends_left(today, payday)
 
     all_accounts = session.exec(select(Account).order_by(Account.in_budget.desc(), Account.name)).all()
     acc_map = {a.id: a for a in all_accounts}
@@ -205,7 +216,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     return dict(
         calendar=cycle.calendar, frequency=cycle.frequency,
         today=today, start=start, payday=payday, offset=offset, is_past=is_past,
-        days_left=days_left, period_days=period_days,
+        days_left=days_left, period_days=period_days, weekends=weekends, weekend_days=weekend_days,
         balance=balance, balances=balances, buffer=buffer, income=income,
         to_come=to_come, bills_paid=bills_paid, bills_pending=bills_pending, free=free,
         per_day=free / days_left if days_left else 0,

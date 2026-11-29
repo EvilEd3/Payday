@@ -6,6 +6,13 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **Sync from any page**: a sync button sits at the top right, beside the eye. It spins while Payday talks to your
+  bank. On the Overview the steps show as before; on other pages a note says when it's done, with a button to show the
+  new figures. Read-only members don't see it.
+- **Weekends to payday**: the pay card now says how many weekends are left alongside the days, for example "12 days
+  to payday · 2 weekends", since weekends are when more goes on going out. A weekend counts while any of its days is
+  still ahead, so on a Sunday it says "(1 day)" for that one.
+
 ## 1.6.0
 
 - **Balance over time on each account**: every sync now saves each account's balance when it has changed, and the

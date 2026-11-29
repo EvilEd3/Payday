@@ -370,13 +370,40 @@
     });
   }
 
-  /* ---- live sync progress ---- */
+  /* ---- live sync progress: the header's sync button spins while a sync runs; the Overview also lists each step ---- */
   function sync() {
     const panel = document.getElementById("sync-panel");
-    if (!panel) return;
-    let timer = null;
+    const head = document.querySelector("[data-sync-head]");
+    if (!panel && !head) return;
+    let timer = null, wasRunning = false;
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const spin = (on) => {
+      if (!head) return;
+      head.classList.toggle("spinning", on);
+      head.setAttribute("aria-label", on ? "Syncing with your bank" : "Sync with your bank now");
+      head.title = on ? "Syncing with your bank…" : "Sync now";
+    };
+    const toast = (st) => {  // away from the Overview there's no step list, so say when the sync is done
+      let el = document.getElementById("sync-toast");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "sync-toast"; el.className = "synctoast"; el.setAttribute("role", "status");
+        document.body.appendChild(el);
+      }
+      const steps = st.steps || [], last = (steps.length ? steps[steps.length - 1].label : "").replace(/^Finished:\s*/, "");
+      el.innerHTML = st.ok
+        ? '<span><strong>Sync finished.</strong> ' + esc(last) + '</span><button type="button" class="small" data-sync-reload>Show updated figures</button>'
+        : '<span><strong>Sync failed.</strong> ' + esc(last) + '</span><a class="btn quiet small" href="/?sync=1">Details</a>';
+      el.insertAdjacentHTML("beforeend", '<button type="button" class="icon x" aria-label="Close" data-sync-toast-close>×</button>');
+      el.hidden = false;
+    };
     const render = (st) => {
+      spin(!!st.running);
+      if (!panel) {
+        if (wasRunning && !st.running) toast(st);
+        wasRunning = !!st.running;
+        return;
+      }
       panel.hidden = false;
       const steps = st.steps || [];
       panel.querySelector("h3").textContent = st.running ? "Syncing with Akahu…" : (steps.length ? (st.ok ? "Sync finished" : "Sync failed") : "Last sync");
@@ -398,12 +425,16 @@
     document.addEventListener("click", async (e) => {
       if (e.target.closest("[data-sync-start]")) {
         e.preventDefault();
-        await fetch("/sync", { method: "POST", headers: { Accept: "application/json" } });
+        if (head && head.classList.contains("spinning")) { if (panel) poll(); return; }
+        spin(true); wasRunning = true;
+        const t = document.getElementById("sync-toast"); if (t) t.hidden = true;
+        try { await fetch("/sync", { method: "POST", headers: { Accept: "application/json" } }); } catch (err) { /* the poll says what happened */ }
         poll();
       } else if (e.target.closest("[data-sync-show]")) { e.preventDefault(); poll(); }
-      else if (e.target.closest("[data-sync-reload]")) location.href = "/";
+      else if (e.target.closest("[data-sync-reload]")) location.href = panel ? "/" : location.href;
+      else if (e.target.closest("[data-sync-toast-close]")) document.getElementById("sync-toast").hidden = true;
     });
-    if (new URLSearchParams(location.search).has("sync") || document.body.dataset.syncRunning === "1") poll();
+    if ((panel && new URLSearchParams(location.search).has("sync")) || document.body.dataset.syncRunning === "1") { wasRunning = document.body.dataset.syncRunning === "1"; poll(); }
   }
 
   /* ---- keep the current settings section in view when the section strip scrolls sideways ---- */

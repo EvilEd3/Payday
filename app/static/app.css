@@ -1141,3 +1141,18 @@ input.tiny { width: 4.5rem; }
   .loglist a { padding: .65rem 1rem; gap: .65rem; }
   .logtime { width: 3.6rem; }
 }
+
+/* ---------- sync button in the header, and the note it leaves away from the Overview ---------- */
+button.icon.syncbtn { width: 2.25rem; min-height: 2.25rem; border-radius: 50%; }
+button.icon.syncbtn svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.icon.syncbtn.spinning { color: var(--bush); background: var(--bush-soft); }
+button.icon.syncbtn.spinning svg { animation: syncspin 1.1s linear infinite; }
+@keyframes syncspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button.icon.syncbtn.spinning svg { animation-duration: 3s; } }
+.synctoast { position: fixed; z-index: 40; top: calc(3.6rem + env(safe-area-inset-top, 0px)); right: var(--gutter); max-width: min(26rem, calc(100vw - 2 * var(--gutter)));
+  display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .65rem 2.75rem .65rem 1rem; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / .14); font-size: .875rem; }
+.synctoast > span { flex: 1 1 12rem; }
+.synctoast button.icon.x { position: absolute; top: .4rem; right: .4rem; width: 2rem; min-height: 2rem; font-size: 1.2rem; line-height: 1; }
+.synctoast[hidden] { display: none; }
+.pc-wknd::before { content: "·"; margin: 0 .4em; opacity: .7; }
