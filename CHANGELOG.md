@@ -12,6 +12,14 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 - **Weekends to payday**: the pay card now says how many weekends are left alongside the days, for example "12 days
   to payday · 2 weekends", since weekends are when more goes on going out. A weekend counts while any of its days is
   still ahead, so on a Sunday it says "(1 day)" for that one.
+- **Events**: plan for Christmas, a birthday party or anything else that's a one-off. Give it a date, a budget and
+  a list of things to buy, grouped by who they're for if you like. Payday sets money aside for it from each pay
+  before the date, like a bill (or all at once, if you choose), so the Overview's day amount allows for it. The
+  pay card shows it as **Events**, "This pay, worked out" has a line for it, and a new card lists what's coming up.
+- **Add a purchase to an event**: from any purchase in Transactions (**⋯ → Add to an event**), put all or part of it
+  towards one or more events, ticking off an item on the list, adding a new one, or neither. The amount doesn't have
+  to match the plan. Event purchases come out of what's set aside, not day-to-day spending, so they're never counted
+  twice; the purchase keeps its category in Summary.
 
 ## 1.6.0
 

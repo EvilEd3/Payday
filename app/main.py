@@ -33,14 +33,14 @@ from .auth import (COOKIE, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS, any_users, 
                    make_cookie, make_invite, make_pre_cookie, memberships, new_backup_codes, new_totp_secret, otpauth_uri,
                    password_problem, profile_admins, refresh_cookie, use_backup_code, user_from_cookie,
                    user_from_pre_cookie, verify_password)
-from .db import (Account, Activity, Bill, Category, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PendingTransaction, Profile, PushDevice,
+from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PendingTransaction, Profile, PushDevice,
                  PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, get_setting,
                  init_db, set_setting, set_site_setting, site_engine, site_setting, use_profile)
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
                        trends)
 from .forecast import account_balance, bank_balance, build_dashboard, counts_as_day_to_day
-from .periods import FREQUENCIES, get_cycle, period_of
+from .periods import FREQUENCIES, get_cycle, pay_period, period_of
 
 TZ = ZoneInfo(os.getenv("TZ_NAME", "Pacific/Auckland"))
 scheduler = BackgroundScheduler(timezone=TZ)
@@ -1433,7 +1433,7 @@ def transactions(request: Request, offset: int = 0, category: int | None = None,
     return templates.TemplateResponse(request, "transactions.html", {
         "txns": txns, "cats": cats, "cat_map": cat_map,
         "split_map": splits.parts_for(s, {t.id for t in txns if not hasattr(t, "split_of")}),
-        "bills": {b.id: b for b in s.exec(select(Bill))},
+        "bills": {b.id: b for b in s.exec(select(Bill))}, "event_map": _event_map(s, {t.id for t in txns}),
         "accounts": accounts, "partners": partners, "view": view, "view_title": VIEW_TITLES.get(view, ""),
         "day": day_date, "payee": payee, "search": search, "tag": tag, "all_time": all_time,
         "pending": pending, "changed": request.query_params.get("changed", ""),
@@ -1446,6 +1446,20 @@ def recheck_transfers(s: Session = Depends(session)):
     found = pair_transfers(s)
     set_setting(s, "last_sync_status", f"Transfer check found {found} new pair{'s' if found != 1 else ''}.")
     return back("/transactions?view=transfers")
+
+
+def _event_map(s: Session, txn_ids) -> dict[str, list[tuple[int, str, float]]]:
+    """{transaction id: [(event id, event name, amount put towards it)]}."""
+    from .db import EventLink
+    ids = list(txn_ids)
+    if not ids:
+        return {}
+    names = {e.id: e.name for e in s.exec(select(Event))}
+    out: dict[str, list] = {}
+    for i in range(0, len(ids), 500):
+        for lk in s.exec(select(EventLink).where(EventLink.txn_id.in_(ids[i:i + 500])).order_by(EventLink.id)):
+            out.setdefault(lk.txn_id, []).append((lk.event_id, names.get(lk.event_id, "Event"), lk.amount))
+    return out
 
 
 TXN_PAGE = "/transactions"
@@ -2188,6 +2202,189 @@ def goal_delete(goal_id: int, s: Session = Depends(session)):
         activity.record(s, "change", f"Goal deleted: {g.name}", [f"Target was {activity.money(g.target)}"], url="/goals")
         s.commit()
     return back("/goals")
+
+
+# ---------- Events (Christmas, a birthday party, ...) ----------
+def _event_values(name: str, when: str, budget: str, spread: str) -> dict | None:
+    name, d, amount = " ".join(name.split())[:80], _day(when), _float(budget)
+    if not name or not d or amount is None or amount < 0:
+        return None
+    return {"name": name, "date": d, "budget": round(amount, 2), "spread": spread != "now"}
+
+
+@app.get("/events")
+def events_page(request: Request, s: Session = Depends(session)):
+    from . import events
+    start, payday = pay_period(today(), get_cycle(s))
+    rows = events.all_events(s, start, payday, today())
+    open_ = [st for st in rows if not st["event"].done]
+    return templates.TemplateResponse(request, "events.html", {
+        "events": open_, "done": [st for st in rows if st["event"].done], "page": "events", "today": today(),
+        "set_aside": sum(st["this_pay"] for st in open_), "calendar": get_cycle(s).calendar,
+        "bad": request.query_params.get("bad", "")})
+
+
+@app.post("/events")
+def add_event(name: str = Form(""), date_: str = Form("", alias="date"), budget: str = Form(""),
+              spread: str = Form("even"), s: Session = Depends(session)):
+    values = _event_values(name, date_, budget, spread)
+    if not values:
+        return back("/events?bad=event#add")
+    e = Event(created=today(), **values)
+    s.add(e)
+    s.flush()
+    activity.record(s, "change", f"Event added: {e.name}", [f"Budget {activity.money(e.budget)} for "
+                    f"{e.date.strftime('%a %-d %b %Y')}"], url=f"/events#e-{e.id}")
+    s.commit()
+    return back(f"/events#e-{e.id}")
+
+
+@app.post("/events/{event_id}")
+def edit_event(event_id: int, name: str = Form(""), date_: str = Form("", alias="date"), budget: str = Form(""),
+               spread: str = Form("even"), s: Session = Depends(session)):
+    e = s.get(Event, event_id)
+    values = _event_values(name, date_, budget, spread) if e else None
+    if not values:
+        return back(f"/events?bad=event#e-{event_id}")
+    for k, v in values.items():
+        setattr(e, k, v)
+    s.add(e)
+    activity.record(s, "change", f"Event changed: {e.name}", [f"Budget {activity.money(e.budget)} for "
+                    f"{e.date.strftime('%a %-d %b %Y')}"], url=f"/events#e-{e.id}")
+    s.commit()
+    return back(f"/events#e-{e.id}")
+
+
+@app.post("/events/{event_id}/done")
+def event_done(event_id: int, s: Session = Depends(session)):
+    e = s.get(Event, event_id)
+    if e:
+        e.done = not e.done
+        s.add(e)
+        activity.record(s, "change", f"Event {'marked done' if e.done else 'reopened'}: {e.name}", url=f"/events#e-{e.id}")
+        s.commit()
+    return back(f"/events#e-{event_id}")
+
+
+@app.post("/events/{event_id}/delete")
+def event_delete(event_id: int, s: Session = Depends(session)):
+    from . import events
+    e = s.get(Event, event_id)
+    if e:
+        name = e.name
+        events.delete_event(s, e)
+        activity.record(s, "change", f"Event deleted: {name}", url="/events")
+        s.commit()
+    return back("/events")
+
+
+@app.post("/events/{event_id}/items")
+def event_add_item(event_id: int, name: str = Form(""), who: str = Form(""), planned: str = Form(""),
+                   s: Session = Depends(session)):
+    e = s.get(Event, event_id)
+    name = " ".join(name.split())[:120]
+    if e and name:
+        it = EventItem(event_id=e.id, name=name, who=" ".join(who.split())[:60],
+                       planned=round(abs(_float(planned) or 0), 2))
+        s.add(it)
+        activity.record(s, "change", f"Added to {e.name}: {it.name}",
+                        [f"Planned {activity.money(it.planned)}"] if it.planned else [], url=f"/events#e-{e.id}")
+        s.commit()
+    return back(f"/events#e-{event_id}")
+
+
+@app.post("/events/items/{item_id}")
+def event_item_change(item_id: int, action: str = Form("tick"), s: Session = Depends(session)):
+    from . import events
+    it = s.get(EventItem, item_id)
+    if not it:
+        return back("/events")
+    e = s.get(Event, it.event_id)
+    if action == "delete":
+        events.delete_item(s, it)
+        activity.record(s, "change", f"Taken off {e.name}: {it.name}", url=f"/events#e-{e.id}")
+    else:
+        it.done = not it.done
+        s.add(it)
+        activity.record(s, "change", f"{'Bought' if it.done else 'Not bought yet'} for {e.name}: {it.name}",
+                        url=f"/events#e-{e.id}")
+    s.commit()
+    return back(f"/events#e-{it.event_id}")
+
+
+EVENT_ROWS = 4
+
+
+def _linkable(txn: Transaction | None) -> bool:
+    """Money out that isn't a bill or a transfer can be put towards events."""
+    return bool(txn) and txn.amount <= -0.01 and txn.bill_id is None and txn.transfer_id is None
+
+
+@app.get("/transactions/{txn_id}/events")
+def txn_events_page(request: Request, txn_id: str, next: str = TXN_PAGE, bad: str = "", s: Session = Depends(session)):
+    from .db import EventLink
+    txn = s.get(Transaction, txn_id)
+    if not _linkable(txn):
+        return back(_safe_next(next))
+    evs = s.exec(select(Event).order_by(Event.done, Event.date)).all()
+    items = s.exec(select(EventItem).order_by(EventItem.who, EventItem.id)).all()
+    links = s.exec(select(EventLink).where(EventLink.txn_id == txn.id).order_by(EventLink.id)).all()
+    rows = [{"event_id": lk.event_id, "item": str(lk.item_id or ""), "amount": f"{lk.amount:.2f}"} for lk in links]
+    if not rows:
+        first = [e for e in evs if not e.done]
+        rows = [{"event_id": first[0].id if first else None, "item": "", "amount": f"{-txn.amount:.2f}"}]
+    rows += [{"event_id": None, "item": "", "amount": ""}] * max(0, EVENT_ROWS - len(rows))
+    cat = s.get(Category, txn.category_id) if txn.category_id else None
+    return templates.TemplateResponse(request, "txn_events.html", {
+        "t": txn, "rows": rows, "events": evs, "items": items, "linked": bool(links), "next": _safe_next(next),
+        "bad": bad, "account": s.get(Account, txn.account_id), "category": cat, "page": "transactions"})
+
+
+@app.post("/transactions/{txn_id}/events")
+async def save_txn_events(request: Request, txn_id: str, s: Session = Depends(session)):
+    from . import events
+    from .db import EventLink
+    form = await request.form()
+    next_ = _safe_next(str(form.get("next") or TXN_PAGE))
+    txn = s.get(Transaction, txn_id)
+    if not _linkable(txn):
+        return back(next_)
+    here = f"/transactions/{txn_id}/events?next={quote(next_, safe='')}"
+    links = []
+    for ev, item, new_name, amount in zip(form.getlist("event_id"), form.getlist("item"), form.getlist("new_item"),
+                                          form.getlist("amount")):
+        value = _float(str(amount))
+        if not str(ev) and value is None:
+            continue
+        e = s.get(Event, int(ev)) if str(ev).isdigit() else None
+        if not e or not value or value < 0.005:
+            return back(here + "&bad=parts")
+        it = None
+        if str(item).isdigit():
+            it = s.get(EventItem, int(item))
+            if not it or it.event_id != e.id:
+                return back(here + "&bad=parts")
+        elif item == "new":
+            name = " ".join(str(new_name).split())[:120]
+            if not name:
+                return back(here + "&bad=parts")
+            it = EventItem(event_id=e.id, name=name, done=True)
+            s.add(it)
+            s.flush()
+        links.append(EventLink(txn_id=txn.id, event_id=e.id, item_id=it.id if it else None, amount=round(abs(value), 2)))
+    if sum(lk.amount for lk in links) > -txn.amount + 0.004:
+        s.rollback()
+        return back(here + "&bad=sum")
+    events.clear_links(s, txn.id)
+    for lk in links:
+        s.add(lk)
+    s.flush()
+    events.refresh_ticks(s, [lk.item_id for lk in links])
+    names = {e.id: e.name for e in s.exec(select(Event))}
+    _log_txn(s, txn, "Put towards events" if links else "Taken off events",
+             [f"{activity.money(lk.amount)} to {names.get(lk.event_id, 'an event')}" for lk in links])
+    s.commit()
+    return back(next_)
 
 
 # ---------- Loans (a mortgage, a car loan, ...) ----------
