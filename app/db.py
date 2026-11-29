@@ -436,6 +436,38 @@ class Goal(SQLModel, table=True):
     done: bool = False
 
 
+class Event(SQLModel, table=True):
+    """A one-off occasion to plan for, like Christmas or a birthday party: a date, a budget and a list of
+    things to buy. Money is set aside from each pay before it, like a bill. See app/events.py."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    date: Date
+    budget: float = 0
+    spread: bool = True  # True: an even share from each pay until the date. False: all that's left, from this pay
+    created: Optional[Date] = None
+    done: bool = False
+
+
+class EventItem(SQLModel, table=True):
+    """One thing to buy for an event, ticked off by hand or by linking part of a purchase to it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    event_id: int = Field(foreign_key="event.id", index=True)
+    name: str
+    who: str = ""  # who or what it’s for, e.g. "Mum" or "Christmas Day"
+    planned: float = 0
+    done: bool = False
+
+
+class EventLink(SQLModel, table=True):
+    """Part (or all) of a purchase put towards an event, and optionally one of its items.
+    amount is positive and the parts of one transaction never add up to more than it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    txn_id: str = Field(index=True)
+    event_id: int = Field(foreign_key="event.id", index=True)
+    item_id: Optional[int] = Field(default=None, foreign_key="eventitem.id")
+    amount: float
+
+
 class Activity(SQLModel, table=True):
     """One line of the household's activity log: money that moved, where Payday (or someone) allocated it,
     each notification sent, each sync and each change people made. See app/activity.py."""

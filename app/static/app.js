@@ -502,6 +502,30 @@
     show();
   }
 
+  /* ---- put a purchase towards events: entries of the chosen event only, a name for a new entry, what's left ---- */
+  function eventForm() {
+    const form = document.querySelector("form[data-event-total]");
+    if (!form) return;
+    const total = parseFloat(form.dataset.eventTotal), out = form.querySelector("[data-event-left]");
+    const money = (v) => "$" + v.toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rows = () => [...form.querySelectorAll(".evsplit .r:not(.h)")];
+    const show = () => {
+      rows().forEach((r) => {
+        const ev = r.querySelector("[data-event-pick]").value, item = r.querySelector("[data-event-item]");
+        [...item.options].forEach((o) => { if (o.dataset.event) o.hidden = o.disabled = o.dataset.event !== ev; });
+        if (item.selectedOptions[0] && item.selectedOptions[0].disabled) item.value = "";
+        r.querySelector("[data-event-new]").hidden = item.value !== "new";
+      });
+      const used = [...form.querySelectorAll("[data-event-amount]")].reduce((sum, i) => sum + (parseFloat(i.value.replace(/[$,]/g, "")) || 0), 0);
+      const left = Math.round((total - used) * 100) / 100;
+      out.textContent = left < 0 ? money(-left) + " more than the purchase." : left === 0 ? "All of it goes to events." : money(left) + " stays in day-to-day spending, " + money(Math.round(used * 100) / 100) + " to events.";
+      out.classList.toggle("neg", left < 0);
+    };
+    form.addEventListener("input", show);
+    form.addEventListener("change", show);
+    show();
+  }
+
   /* ---- "What's new" beside the version number after an update, until you've opened the update log ---- */
   /* ---- "Bank data from ..." pill: tap or click shows the full sync details; tap away or Escape hides them ---- */
   function freshTip() {
@@ -523,7 +547,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    whatsNew(); freshTip(); splitForm(); sync(); folds(); popups(); forms(); filters(); tables(); tabs(); masonry(); copying(); cycleForm(); liveSearch(); columns(); pushSetup();
+    whatsNew(); freshTip(); splitForm(); eventForm(); sync(); folds(); popups(); forms(); filters(); tables(); tabs(); masonry(); copying(); cycleForm(); liveSearch(); columns(); pushSetup();
     tidyAddress();
     restoreScroll();
   });

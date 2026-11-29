@@ -185,8 +185,17 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     from .goals import all_goals, budget_for_goals
     goals = all_goals(session, today, balances)
     goals_total = 0.0 if is_past else budget_for_goals(goals)  # set aside for goals, like a bill
-    budget = income - bills_total - goals_total
+    from . import events
+    event_list = events.all_events(session, start, payday, today, is_past)
+    events_total, events_now = events.for_period(event_list)
+    budget = income - bills_total - goals_total - events_total
     day_to_day = -sum(t.amount for t in txns if counts_as_day_to_day(t, kind(t), acc_map))
+    # purchases put towards an event come out of what's set aside for it, not day-to-day spending
+    whole = {(t.split_of if hasattr(t, "split_of") else t).id: (t.split_of if hasattr(t, "split_of") else t)
+             for t in txns if counts_as_day_to_day(t, kind(t), acc_map)}
+    linked = events.linked_in(session, whole)
+    events_spent = sum(min(v, max(-whole[tid].amount, 0)) for tid, v in linked.items())
+    day_to_day -= events_spent
     pending = pending_spending(session, acc_map, start, payday) if not is_past else []
     pending_total = -sum(p.amount for p in pending)
     day_to_day += pending_total
@@ -210,7 +219,9 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         to_come=to_come, bills_paid=bills_paid, bills_pending=bills_pending, free=free,
         per_day=free / days_left if days_left else 0,
         upcoming=upcoming, paid=paid, all_accounts=all_accounts,
-        bills_total=bills_total, goals=goals, goals_total=goals_total, budget=budget, day_to_day=day_to_day, budget_left=budget_left,
+        bills_total=bills_total, goals=goals, goals_total=goals_total,
+        events=[st for st in event_list if not st["event"].done and not st["past"]], events_now=events_now,
+        events_total=events_total, events_spent=events_spent, budget=budget, day_to_day=day_to_day, budget_left=budget_left,
         planned_per_day=planned_per_day,
         budget_per_day=budget_left / days_left if days_left else 0,
         avg_per_day=day_to_day / period_days if period_days else 0,
