@@ -97,6 +97,8 @@ check the policies first.
 ## Backups and updates
 
 - **Settings → Backup and export**: a backup of your household (optionally passphrase-locked) and CSV files.
+- **Try it with a demo household**: restore [docs/demo/payday-demo.zip](docs/demo/payday-demo.zip) into a spare
+  household (it replaces that household's data). `python tools/make_demo.py` makes a fresh one dated today.
 - Also back up the `data` folder (the database and `payday.key`) while Payday is stopped.
 - To update the published image: `docker compose -f docker-compose.release.yml pull && docker compose -f docker-compose.release.yml up -d`.
   From source: `git pull && docker compose up -d --build`. Database changes are applied on start.

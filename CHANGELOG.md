@@ -6,6 +6,8 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.7.0
+
 - **Sync from any page**: a sync button sits at the top right, beside the eye. It spins while Payday talks to your
   bank. On the Overview the steps show as before; on other pages a note says when it's done, with a button to show the
   new figures. Read-only members don't see it.
@@ -20,6 +22,10 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
   towards one or more events, ticking off an item on the list, adding a new one, or neither. The amount doesn't have
   to match the plan. Event purchases come out of what's set aside, not day-to-day spending, so they're never counted
   twice; the purchase keeps its category in Summary.
+- **A demo household to try**: [docs/demo/payday-demo.zip](docs/demo/payday-demo.zip) is a made-up household
+  showing everything: events with checklists and purchases linked in parts, budgets, bills, goals, a home and a car
+  loan, balance history, sync details and the activity log. Restore it into a spare household (Settings, Backup and
+  export). `python tools/make_demo.py` makes a fresh one dated today.
 
 ## 1.6.0
 
