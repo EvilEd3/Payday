@@ -68,7 +68,9 @@
   {% if me %}{{ switcher() }}{% endif %}
   {% if me %}
   <div class="who">
-    {% if prof %}{{ privacy_button() }}{% endif %}
+    {% if prof %}<form class="admin-only" method="post" action="/sync"><button class="icon syncbtn{{ ' spinning' if sync_running() }}" data-sync-start data-sync-head aria-label="Sync with your bank now" title="Sync now">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></svg></button></form>
+    {{ privacy_button() }}{% endif %}
     <details class="usermenu">
       <summary aria-label="Your account">{{ badge(me) }}</summary>
       <div class="menu">

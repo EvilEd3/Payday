@@ -71,7 +71,7 @@
     {% if not d.is_past %}
     {% set bd = d.all_accounts|bank_data %}
     <div class="pc-right">
-      <span class="pc-days">{{ d.days_left }} day{{ 's' if d.days_left != 1 }} {{ 'left this month' if d.calendar else 'to payday' }}</span>
+      <span class="pc-days">{{ d.days_left }} day{{ 's' if d.days_left != 1 }} {{ 'left this month' if d.calendar else 'to payday' }}<span class="pc-wknd" title="Saturdays and Sundays before {{ 'the 1st' if d.calendar else 'payday' }}: {{ d.weekend_days }}">{% if d.weekends %}{{ d.weekends }} weekend{{ 's' if d.weekends != 1 }}{% if d.weekend_days != d.weekends * 2 %} ({{ d.weekend_days }} day{{ 's' if d.weekend_days != 1 }}){% endif %}{% else %}No weekends{% endif %}</span></span>
       {% if bd %}{% set late = d.all_accounts|select('stale')|list %}
       <span class="freshtip">
         <button type="button" class="pc-fresh{{ ' late' if late }}" aria-expanded="false" aria-controls="fresh-tip" data-freshtip><i aria-hidden="true"></i>Bank data from {{ bd.when|freshness }}</button>
