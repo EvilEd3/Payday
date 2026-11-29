@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dots %}
+{% block title %}Events · Payday{% endblock %}
+{% block content %}
+{% set pay = 'month' if calendar else 'pay' %}
+{% macro event_fields(e=none) %}
+  <label class="wide">Name <input name="name" maxlength="80" required value="{{ e.name if e else '' }}" placeholder="e.g. Christmas, Mia’s birthday party"></label>
+  <label>Date <input name="date" type="date" required value="{{ e.date.isoformat() if e else '' }}"></label>
+  <label>Budget <input name="budget" inputmode="decimal" required value="{{ '%.2f'|format(e.budget) if e else '' }}" placeholder="$500"></label>
+  <label class="wide">Set money aside
+    <select name="spread">
+      <option value="even" {% if not e or e.spread %}selected{% endif %}>An even share from each {{ pay }} until the date</option>
+      <option value="now" {% if e and not e.spread %}selected{% endif %}>All of it from this {{ pay }}</option>
+    </select></label>
+{% endmacro %}
+{% macro link_note(lk, t) %}{% if t %}<a href="/transactions/{{ t.id }}/events?next={{ ('/events#e-' ~ lk.event_id)|urlencode }}">{{ t.merchant or t.description }}, {{ t.date|short }}</a>{% if lk.amount < -t.amount - 0.004 %} <span class="partchip">part of {{ t.amount|abs|money }}</span>{% endif %}{% else %}A purchase that’s no longer there{% endif %}{% endmacro %}
+
+<div class="pagehead">
+  <div>
+    <h1>Events</h1>
+    <p class="sub">{% if events %}{{ events|length }} event{{ 's' if events|length != 1 }} coming up, <span class="m">{{ events|sum(attribute='spent')|money }}</span> spent of <span class="m">{{ events|map(attribute='event')|sum(attribute='budget')|money }}</span>.{% if set_aside %} <span class="m">{{ set_aside|money }}</span> is set aside from this {{ pay }}, like a bill.{% endif %}{% else %}Plan for Christmas, a birthday party or a wedding: a budget, a list of things to buy, and money set aside from each {{ pay }} before it.{% endif %}</p>
+  </div>
+  <a class="btn admin-only" href="#add">Add an event</a>
+</div>
+{% if bad == 'event' %}<p class="flash bad" role="alert">That event couldn’t be saved. It needs a name, a date and a budget.</p>{% endif %}
+
+<div class="evgrid">
+{% for st in events %}{% set e = st.event %}
+<article class="panel ev" id="e-{{ e.id }}">
+  <header>
+    <div>
+      <h2>{{ e.name }}</h2>
+      <p class="muted small">{{ e.date|long }}, {% if st.days > 1 %}in {{ st.days }} days{% elif st.days == 1 %}tomorrow{% elif st.days == 0 %}today{% else %}{{ -st.days }} day{{ 's' if st.days != -1 }} ago{% endif %}</p>
+    </div>
+    {% if st.over %}<span class="chip late">Over budget</span>
+    {% elif st.past %}<span class="chip">Past</span>
+    {% elif st.spent + st.to_buy > e.budget + 0.004 %}<span class="chip due">List is over budget</span>
+    {% else %}<span class="chip paid">On budget</span>{% endif %}
+  </header>
+
+  <div class="evbar" role="img" aria-label="{{ (st.pct_spent * 100)|round|int }}% of the budget spent">
+    {% if st.pct_spent %}<span class="s{{ ' over' if st.over }}" style="width: {{ (st.pct_spent * 100)|round(1) }}%"></span>{% endif %}
+    {% if st.pct_to_buy and not st.over %}<span class="p" style="width: {{ ([st.pct_to_buy, 1 - st.pct_spent]|min * 100)|round(1) }}%"></span>{% endif %}
+  </div>
+  <p class="evnums"><span><b class="m">{{ st.spent|money }}</b> <span class="muted">spent of <span class="m">{{ e.budget|money }}</span></span></span>{% if st.count %}<span class="muted">{{ st.bought }} of {{ st.count }} bought</span>{% endif %}</p>
+  <dl class="evstats">
+    <div><dt>Still to buy</dt><dd class="m">{{ st.to_buy|money }}</dd></div>
+    <div><dt>{{ 'Over budget' if st.over else 'Left in budget' }}</dt><dd class="m {{ 'neg' if st.over }}">{{ st.left|abs|money }}</dd></div>
+    {% if st.pays %}
+    <div><dt>{% if e.spread and st.pays > 1 %}A {{ pay }}, {{ st.pays }} to go{% else %}From this {{ pay }}{% endif %}</dt><dd class="m">{{ st.share|money }}</dd></div>
+    {% endif %}
+  </dl>
+
+  {% set named = st.groups.keys()|select|list %}
+  {% for who, rows in st.groups.items() %}
+  {% if named %}<div class="ckh"><span>{{ who or 'Other' }}</span><span class="m">{% set sp = rows|sum(attribute='spent') %}{% set tb = rows|rejectattr('item.done')|map(attribute='item.planned')|sum %}{% if sp %}{{ sp|money }} spent{% endif %}{% if sp and tb %} · {% endif %}{% if tb %}{{ tb|money }} to buy{% endif %}</span></div>{% endif %}
+  <ul class="ck">
+    {% for r in rows %}{% set it = r.item %}
+    <li class="{{ 'done' if it.done else 'todo' }}">
+      <form method="post" action="/events/items/{{ it.id }}" class="admin-only"><button class="bx" name="action" value="tick" aria-pressed="{{ 'true' if it.done else 'false' }}" aria-label="{{ 'Not bought yet: ' if it.done else 'Bought: ' }}{{ it.name }}"></button></form>
+      <span class="bx viewer-only" aria-hidden="true"></span>
+      <span class="it"><span>{{ it.name }}</span>
+        {% for lk, t in r.links %}<small>✓ {{ link_note(lk, t) }}</small>{% else %}{% if it.done %}<small>✓ Ticked by hand</small>{% endif %}{% endfor %}</span>
+      <span class="a m">{% if r.spent %}{{ r.spent|money }}{% if it.planned %}<small>planned {{ it.planned|money }}</small>{% endif %}{% elif it.planned %}{{ it.planned|money }}{% if it.done %}<small>planned</small>{% endif %}{% endif %}</span>
+      <form method="post" action="/events/items/{{ it.id }}" class="admin-only"><button class="x" name="action" value="delete" aria-label="Take {{ it.name }} off the list" title="Take off the list">×</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  {% if st.loose %}
+  <div class="ckh"><span>Not on the list</span><span class="m">{{ st.loose|map('first')|sum(attribute='amount')|money }}</span></div>
+  <ul class="ck">
+    {% for lk, t in st.loose %}
+    <li class="done"><span class="bx" aria-hidden="true"></span><span class="it"><span>{{ (t.merchant or t.description) if t else 'Removed purchase' }}</span><small>{{ link_note(lk, t) }}</small></span><span class="a m">{{ lk.amount|money }}</span><span></span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if not st.rows and not st.loose %}<p class="small muted" style="margin:0">Add the things you plan to buy. To count a purchase, open it in Transactions and choose <strong>Add to an event</strong>.</p>{% endif %}
+
+  <form method="post" action="/events/{{ e.id }}/items" class="addrow admin-only">
+    <input name="name" maxlength="120" required placeholder="Add something to buy" aria-label="Something to buy for {{ e.name }}">
+    <input name="who" maxlength="60" placeholder="For" list="who-{{ e.id }}" aria-label="Who or what it’s for" class="who">
+    <datalist id="who-{{ e.id }}">{% for w in named %}<option value="{{ w }}">{% endfor %}</datalist>
+    <input name="planned" inputmode="decimal" placeholder="$" aria-label="Planned amount" class="amt">
+    <button class="small quiet">Add</button>
+  </form>
+
+  <div class="goalactions admin-only">
+    <span class="small muted">{% if e.spread %}Set aside evenly before the date{% else %}Set aside all at once{% endif %}</span>
+    <details class="more">
+      <summary aria-label="More for {{ e.name }}" title="Edit">{{ dots() }}</summary>
+      <div class="pop">
+        <form method="post" action="/events/{{ e.id }}" class="fields one">
+          {{ event_fields(e) }}
+          <div><button class="small">Save changes</button></div>
+        </form>
+        <hr>
+        <form method="post" action="/events/{{ e.id }}/done"><div><button class="quiet small">Mark as done</button></div></form>
+        <form method="post" action="/events/{{ e.id }}/delete" data-confirm="Delete {{ e.name }} and its list? Purchases stay as they are."><div><button class="danger small">Delete event</button></div></form>
+      </div>
+    </details>
+  </div>
+</article>
+{% else %}
+<p class="panel empty-note">No events yet. Add one below: give it a date and a budget, then list what you need to buy.</p>
+{% endfor %}
+</div>
+
+{% if done %}
+<section class="section">
+  <h2>Done</h2>
+  <div class="panel" style="margin-top:.75rem">
+    <ul class="billrows">
+      {% for st in done %}{% set e = st.event %}
+      <li class="paid" id="e-{{ e.id }}"><span class="when"><b>{{ e.date.day }}</b>{{ e.date.strftime('%b') }}</span>
+        <span class="what">{{ e.name }}<small>{% if st.count %}{{ st.bought }} of {{ st.count }} bought · {% endif %}{{ st.spent|money }} of {{ e.budget|money }} spent</small></span>
+        <form method="post" action="/events/{{ e.id }}/done" class="admin-only"><button class="quiet small">Reopen</button></form></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<section class="section admin-only" id="add">
+  <h2>Add an event</h2>
+  <form method="post" action="/events" class="panel fields billform" style="margin-top:.75rem">
+    {{ event_fields() }}
+    <div class="wide"><button>Add event</button></div>
+  </form>
+</section>
+{% endblock %}

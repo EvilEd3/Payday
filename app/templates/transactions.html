@@ -69,7 +69,7 @@
     <td class="c-desc">
       <div class="payee">{{ t.merchant or t.description }}</div>
       {% if t.merchant and t.merchant|lower != t.description|lower %}<div class="sub">{{ t.description }}</div>{% endif %}
-      <div class="marks">{% if bill %}<a class="chip paid" href="/bills/{{ bill.id }}">{{ bill.name }} bill{% if t.bill_due_date %}, due {{ t.bill_due_date|short }}{% endif %}</a>{% endif %}{% if partner and accounts.get(partner.account_id) %}<span class="chip">{{ 'To ' if t.amount < 0 else 'From ' }}{{ accounts[partner.account_id].name }}</span>{% endif %}</div>
+      <div class="marks">{% if bill %}<a class="chip paid" href="/bills/{{ bill.id }}">{{ bill.name }} bill{% if t.bill_due_date %}, due {{ t.bill_due_date|short }}{% endif %}</a>{% endif %}{% for eid, ename, eamt in event_map.get(t.id, []) %}<a class="chip ev" href="/events#e-{{ eid }}">{{ ename }}{% if eamt < -t.amount - 0.004 %}, {{ eamt|money }}{% endif %}</a>{% endfor %}{% if partner and accounts.get(partner.account_id) %}<span class="chip">{{ 'To ' if t.amount < 0 else 'From ' }}{{ accounts[partner.account_id].name }}</span>{% endif %}</div>
     </td>
     <td class="c-acct">{% if acc %}<a href="/accounts/{{ acc.id }}">{{ acc.name }}</a>{% endif %}{% if acc and acc.institution %}<div class="sub">{{ acc.institution }}</div>{% endif %}</td>
     <td class="c-cat">
@@ -126,6 +126,10 @@
               </select></label>{% endif %}
             <a class="small" href="/bills?from_txn={{ t.id }}#add">Make this a new recurring bill</a>
           </form>
+          {% endif %}
+          {% if not t.bill_id and not t.transfer_id and t.amount <= -0.01 %}
+          <hr>
+          <a class="small" href="/transactions/{{ t.id }}/events?next={{ back|urlencode }}">{{ 'Change events' if event_map.get(t.id) else 'Add to an event' }}</a>
           {% endif %}
           {% if not t.bill_id and not t.transfer_id and t.amount|abs >= 0.02 %}
           <hr>

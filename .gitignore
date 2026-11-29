@@ -10,3 +10,4 @@ secrets/
 *.payday
 *.zip
 .venv/
+!docs/demo/payday-demo.zip

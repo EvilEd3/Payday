@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Add to events · Payday{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{{ next }}">Back</a></p>
+<div class="pagehead">
+  <div>
+    <h1>Add to events</h1>
+    <p class="sub">Put all or part of this purchase towards an event. The rest stays in {{ category.name if category else 'its category' }}.</p>
+  </div>
+</div>
+{% if bad == 'sum' %}<p class="flash bad" role="alert">The parts add up to more than {{ t.amount|abs|money }}.</p>
+{% elif bad == 'parts' %}<p class="flash bad" role="alert">Each part needs an event and an amount, and a new entry needs a name.</p>{% endif %}
+{% if not events %}
+<p class="panel empty-note">No events yet. <a href="/events#add">Add one</a>, like Christmas or a birthday party, then come back to this purchase.</p>
+{% else %}
+<div class="twocol-ev">
+<form method="post" action="/transactions/{{ t.id }}/events" class="panel" data-event-total="{{ '%.2f'|format(t.amount|abs) }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="txhead"><span><strong>{{ t.merchant or t.description }}</strong><br><span class="muted small">{{ t.date|nice }}{% if account %} · {{ account.name }}{% endif %}{% if category %} · {{ category.name }}{% endif %}</span></span><b class="m">{{ t.amount|money(True) }}</b></div>
+  <div class="evsplit">
+    <div class="r h"><span>Event</span><span>Entry</span><span>Amount ($)</span></div>
+    {% for r in rows %}
+    <div class="r">
+      <select name="event_id" aria-label="Event for part {{ loop.index }}" data-event-pick>
+        <option value="">Choose…</option>
+        {% for e in events %}<option value="{{ e.id }}" {% if e.id == r.event_id %}selected{% endif %}>{{ e.name }}{{ ' (done)' if e.done }}</option>{% endfor %}
+      </select>
+      <select name="item" aria-label="Entry for part {{ loop.index }}" data-event-item>
+        <option value="">No entry, just the event</option>
+        <option value="new">New entry…</option>
+        {% for it in items %}<option value="{{ it.id }}" data-event="{{ it.event_id }}" {% if r.item == it.id|string %}selected{% endif %}>{% if it.who %}{{ it.who }}: {% endif %}{{ it.name }}{% if it.planned %} ({{ it.planned|money }}){% endif %}{{ ' ✓' if it.done }}</option>{% endfor %}
+      </select>
+      <input class="amt-in" name="amount" inputmode="decimal" value="{{ r.amount }}" placeholder="0.00" aria-label="Amount for part {{ loop.index }}" data-event-amount>
+      <input name="new_item" maxlength="120" placeholder="Name of the new entry" aria-label="New entry for part {{ loop.index }}" class="newitem" data-event-new>
+    </div>
+    {% endfor %}
+    <p class="leftover small" data-event-left aria-live="polite">Amounts don’t have to match the entry’s plan. What isn’t put towards an event stays in day-to-day spending.</p>
+    <div class="actions"><button>Save</button> <a class="btn quiet" href="{{ next }}">Cancel</a></div>
+  </div>
+</form>
+<aside class="panel small muted">
+  <h2 style="color:var(--ink);margin-bottom:.5rem">How it works</h2>
+  <p>Pick an entry to tick it off, add a new one, or leave it as general spending for the event.</p>
+  <p>Event parts come out of the money set aside for the event, not your day-to-day spending, so they don’t lower your day amount twice.</p>
+  <p style="margin:0">The transaction keeps its category, so Summary still shows it there.</p>
+</aside>
+</div>
+{% if linked %}
+<form method="post" action="/transactions/{{ t.id }}/events" style="margin-top:1rem">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="quiet small">Take this off every event</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}
