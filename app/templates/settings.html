@@ -8,7 +8,7 @@
   'renamed': 'Renamed.', 'merged': 'Merged.', 'invited': 'Invite link made.',
   'restored': 'Restored from the backup. Connect your bank again under Bank connection.', 'tokens': 'Saved.',
   'tested': 'Connection works.', 'forgot': 'Bank disconnected.', 'connected': 'Bank connected. The first sync has started.',
-  'change': 'Pay change saved. Forecast pays from that date use it.', 'change-gone': 'Pay change removed.',
+  'dayrate': 'Saved. The Overview uses this day rate now.', 'change': 'Pay change saved. Forecast pays from that date use it.', 'change-gone': 'Pay change removed.',
   'emailsent': 'We’ve sent a link to your new email address. Open it to confirm.'} %}
 {% set problems = {
   'pushfail': 'The test didn’t reach any device. Turn notifications on again on the device you want them on.',
@@ -60,6 +60,32 @@
     <label>Daily sync, hour of the day (0 to 23) <input name="sync_hour" type="number" min="0" max="23" inputmode="numeric" value="{{ sync_hour }}"></label>
     <div class="wide"><button>Save pay cycle</button></div>
   </form>
+
+  <section class="panel dayrate" id="day-rate" style="margin-top:1rem">
+    <h2>Day rate</h2>
+    <p class="muted small">How the Overview shares what’s left between the days to payday. Flat gives every day the same.
+      The others give Saturdays and Sundays more, and weekdays a little less, so it all still adds up to the same.{% if day_rate_previews[0].weekday_rate is defined %} The figures are what each would give right now.{% endif %}</p>
+    <form method="post" action="/settings/day-rate">
+      <div class="rateopts" role="radiogroup" aria-label="Day rate">
+      {% for o in day_rate_previews %}
+        <label class="rateopt">
+          <input type="radio" name="day_rate" value="{{ o.mode }}" {% if o.mode == day_rate %}checked{% endif %}>
+          <span class="ro-body">
+            <span class="ro-name">{{ o.label }}{% if o.mode == 'flat' %} <small class="muted">(default)</small>{% endif %}</span>
+            {% if o.mode == 'spending' %}<span class="ro-why muted small">{% if o.weight == 1 %}Your weekends cost about the same as weekdays, or there isn’t four weeks of spending yet, so this is flat for now.{% else %}You usually spend about {{ ((o.weight - 1)|abs * 100)|round|int }}% {{ 'more' if o.weight > 1 else 'less' }} on Saturdays and Sundays, from the last six months.{% endif %}</span>{% endif %}
+            {% if o.weekday_rate is defined %}
+            <span class="ro-figs">
+              {% if o.weight == 1 %}<span><b>{{ o.weekday_rate|money }}</b> a day</span>{% else %}<span><b>{{ o.weekday_rate|money }}</b> a weekday</span><span><b>{{ o.weekend_rate|money }}</b> Sat and Sun</span>{% endif %}
+              <span><b>{{ o.week_amount|money }}</b> {{ 'until payday' if o.week_to_payday else 'this week' }}</span>
+            </span>
+            {% endif %}
+          </span>
+        </label>
+      {% endfor %}
+      </div>
+      <button style="margin-top:.9rem">Save day rate</button>
+    </form>
+  </section>
 
   {% set pay = 'month' if pay_frequency == 'calendar' else 'pay' %}
   <section class="panel paychanges" id="pay-changes" style="margin-top:1rem">

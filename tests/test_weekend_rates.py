@@ -86,3 +86,65 @@ def test_dashboard_carries_the_rates(session):
     d = build_dashboard(session, date(2026, 11, 30))
     for k in ("weekend_weight", "weekday_rate", "weekend_rate", "week_amount", "week_end", "week_to_payday"):
         assert k in d
+
+
+# ---------- the day rate setting ----------
+def test_day_rate_is_flat_unless_chosen(session):
+    from app.db import set_setting
+    from app.forecast import day_rate_mode, day_rate_weight
+    today = date(2026, 11, 30)
+    cat = _setup(session)
+    _spend(session, cat, today - timedelta(days=56), 56, 40, 60)
+    session.commit()
+    acc = {"acc": session.get(Account, "acc")}
+    kind = lambda t: "expense"  # noqa: E731
+    assert day_rate_mode(session) == "flat" and day_rate_weight(session, today, acc, kind) == 1.0
+    set_setting(session, "day_rate", "spending")
+    assert day_rate_weight(session, today, acc, kind) == pytest.approx(1.5)
+    set_setting(session, "day_rate", "1.25")
+    assert day_rate_weight(session, today, acc, kind) == 1.25
+    set_setting(session, "day_rate", "nonsense")
+    assert day_rate_mode(session) == "flat"
+
+
+def test_dashboard_and_forecast_use_the_setting(session):
+    from app.db import set_setting
+    from app.forecast import build_forecast
+    today = date(2026, 11, 30)
+    assert build_dashboard(session, today)["weekend_weight"] == 1.0
+    set_setting(session, "day_rate", "1.5")
+    d = build_dashboard(session, today)
+    assert d["weekend_weight"] == 1.5 and d["day_rate"] == "1.5"
+    f = build_forecast(session, today, 1)
+    assert f["weekend_weight"] == 1.5 and f["day_rate"] == "1.5"
+
+
+def test_previews_cover_every_choice(session):
+    from app.forecast import DAY_RATES, day_rate_previews
+    assert [p["mode"] for p in day_rate_previews(session, date(2026, 11, 30))] == list(DAY_RATES)
+
+
+def test_settings_page_shows_and_saves_the_day_rate(client):
+    from sqlmodel import Session, select
+
+    from app import auth
+    from app.db import engine_for, get_setting, site_engine
+    from test_security import _signed_in, _user
+    user = _user(client, "dayrater")
+    _signed_in(client, user)
+    html = client.get("/settings?tab=pay").text
+    assert 'id="day-rate"' in html and 'value="flat" checked' in html
+    with Session(site_engine) as s:
+        pid = s.exec(select(auth.Membership).where(auth.Membership.user_id == user.id)).first().profile_id
+    try:
+        r = client.post("/settings/day-rate", data={"day_rate": "1.25"}, follow_redirects=False)
+        assert r.status_code in (302, 303)
+        with Session(engine_for(pid)) as s:
+            assert get_setting(s, "day_rate") == "1.25"
+        client.post("/settings/day-rate", data={"day_rate": "x"}, follow_redirects=False)
+        with Session(engine_for(pid)) as s:
+            assert get_setting(s, "day_rate") == "flat"
+    finally:
+        with Session(engine_for(pid)) as s:
+            from app.db import set_setting
+            set_setting(s, "day_rate", "flat")

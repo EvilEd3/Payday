@@ -110,7 +110,7 @@
       </div>
     </div>
     <p class="pc-note">{{ d.budget_left|money }} is left in your counted accounts after the {{ d.to_come|money }} of bills still to come.
-      {% if weighted %}Saturdays and Sundays get {{ 'more' if d.weekend_weight > 1 else 'less' }} because you usually spend about {{ ((d.weekend_weight - 1)|abs * 100)|round|int }}% {{ 'more' if d.weekend_weight > 1 else 'less' }} on them.{% endif %}
+      {% if weighted %}{% set pct = ((d.weekend_weight - 1)|abs * 100)|round|int %}{% set more = 'more' if d.weekend_weight > 1 else 'less' %}{% if d.day_rate == 'spending' %}Saturdays and Sundays get {{ more }} because you usually spend about {{ pct }}% {{ more }} on them.{% else %}Saturdays and Sundays get {{ pct }}% {{ more }}, as set in <a href="/settings?tab=pay#day-rate">Settings</a>.{% endif %}{% endif %}
       {% if d.stretch_amount is not none %}{{ d.stretch_start|nice }} to {{ d.stretch_end|nice }} then has {{ d.stretch_amount|money }} {{ 'until the 1st' if d.calendar else 'until payday, ' ~ d.payday|long }}.{% elif weighted and not d.calendar %}Payday is {{ d.payday|long }}.{% endif %}
       {% if d.pace >= 0 %}You’re {{ d.pace|money }} under pace.{% else %}You’re {{ (-d.pace)|money }} over pace.{% endif %}</p>
   {% else %}
