@@ -26,7 +26,7 @@ def test_left_is_what_remains_after_goals_too(session):
     d = build_dashboard(session, TODAY)
     assert d["goals_total"] > 0
     # every part of the pay card adds back up to the pay
-    parts = d["bills_total"] + d["goals_total"] + d["events_total"] + d["day_to_day"] + d["budget_left"]
+    parts = d["bills_total"] + d["goals_total"] + d["events_total"] + d["day_to_day"] + d["plan_left"]
     assert round(parts, 2) == round(d["income"], 2)
 
 
@@ -51,4 +51,26 @@ def test_overview_shows_goals_in_the_pay_card(client):
     key = html.split('<dl class="paykey', 1)[1].split("</dl>", 1)[0]
     assert '<i class="pb-goal"></i>Goals' in key
     assert 'class="pb-goal"' in html.split('class="paybar"', 1)[1].split("</div>", 1)[0]
-    assert "left after bills, goals and spending" in html
+
+
+def test_left_is_counted_balances_less_bills_to_come(session):
+    """Edward's report: Left showed $287.14 when his counted accounts ($793.04) less bills to come ($294.97) were
+    $498.07. Left now goes by the balances, including a credit card's debt, and leaves out accounts that don't count."""
+    from app.db import Bill
+    session.add(Account(id="cc", name="Visa", type="CREDIT CARD", balance_current=-1176.54, balance_available=-1176.54))
+    session.add(Account(id="evd", name="Everyday", type="CHECKING", balance_current=1969.58, balance_available=1969.58))
+    session.add(Account(id="sav", name="Savings", type="SAVINGS", balance_current=11853.26,
+                        balance_available=11853.26, in_budget=False, count_spending=False))
+    income = session.exec(select(Category).where(Category.name == "Income")).first()
+    session.add(Transaction(id="pay", account_id="evd", date=date(2026, 11, 15), description="SALARY", amount=17000,
+                            category_id=income.id))
+    session.add(Bill(name="Watercare", amount=294.97, frequency="monthly", anchor_date=date(2026, 12, 7),
+                     match_pattern="WATERCARE"))
+    session.commit()
+    d = build_dashboard(session, TODAY)
+    assert round(d["to_come"], 2) == 294.97
+    assert round(d["budget_left"], 2) == 498.07
+    assert round(d["budget_per_day"], 2) == round(498.07 / d["days_left"], 2)
+    # a finished pay has no balance to go by, so it keeps the plan's figure
+    past = build_dashboard(session, TODAY, -1)
+    assert past["budget_left"] == past["plan_left"]

@@ -6,6 +6,12 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **"Left" goes by your balances**: on the pay card, "Left" is now what's in the accounts that count towards the
+  budget once the bills still to come are paid, so it matches the Accounts card. "This pay, worked out" shows both
+  this figure and what the pay's plan leaves (income less bills, set-asides and spending). Past pays keep the plan's
+  figure.
+- **Goals on the pay card**: what goals marked "Budget for this" set aside each pay now shows in the pay bar and key.
+
 ## 1.7.0
 
 - **Sync from any page**: a sync button sits at the top right, beside the eye. It spins while Payday talks to your

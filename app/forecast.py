@@ -210,7 +210,10 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     pending = pending_spending(session, acc_map, start, payday) if not is_past else []
     pending_total = -sum(p.amount for p in pending)
     day_to_day += pending_total
-    budget_left = budget - day_to_day
+    plan_left = budget - day_to_day  # what this pay's plan leaves: income less bills, set-asides and spending
+    # While the pay is running, "Left" is what's really in the accounts that count towards the budget once
+    # the bills still to come are paid. A past pay has no balance to go by, so it keeps the plan's figure.
+    budget_left = plan_left if is_past else balance - to_come
     planned_per_day = budget / period_days if period_days else 0
     days_gone = period_days - days_left
     free = balance - to_come - buffer
@@ -232,7 +235,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         upcoming=upcoming, paid=paid, all_accounts=all_accounts,
         bills_total=bills_total, goals=goals, goals_total=goals_total,
         events=[st for st in event_list if not st["event"].done and not st["past"]], events_now=events_now,
-        events_total=events_total, events_spent=events_spent, budget=budget, day_to_day=day_to_day, budget_left=budget_left,
+        events_total=events_total, events_spent=events_spent, budget=budget, day_to_day=day_to_day, budget_left=budget_left, plan_left=plan_left,
         planned_per_day=planned_per_day,
         budget_per_day=budget_left / days_left if days_left else 0,
         avg_per_day=day_to_day / period_days if period_days else 0,
