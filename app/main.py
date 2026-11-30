@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import Depends, FastAPI, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -39,7 +39,8 @@ from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invi
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
                        trends)
-from .forecast import account_balance, bank_balance, build_dashboard, counts_as_day_to_day
+from .forecast import (OWED_TYPES, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
+                       counts_as_day_to_day)
 from .periods import FREQUENCIES, get_cycle, pay_period, period_of
 
 TZ = ZoneInfo(os.getenv("TZ_NAME", "Pacific/Auckland"))
@@ -2900,7 +2901,7 @@ def save_settings(payday_day: int = Form(15), payday_adjust: str = Form(...), pa
 
 @app.get("/accounts/{acc_id}")
 def account_page(request: Request, acc_id: str, offset: int = 0, all: int = 0, chart: str = "1y",
-                 s: Session = Depends(session)):
+                 came_from: str = Query("", alias="from"), s: Session = Depends(session)):
     """One account's transactions with a running balance, laid out like a banking app, for reconciling.
 
     Pending transactions sit on their own dates (after that day's settled ones) and are included in the
@@ -2953,7 +2954,54 @@ def account_page(request: Request, acc_id: str, offset: int = 0, all: int = 0, c
         "shown_in": sum(e["amount"] for e in rows if e["amount"] > 0),
         "shown_out": -sum(e["amount"] for e in rows if e["amount"] < 0),
         "start": start, "end": end, "offset": offset, "all": bool(all),
-        "last_sync": get_setting(s, "last_sync"), "page": "home"})
+        "bills": _account_bills(s, acc), "came_from": "networth" if came_from == "networth" else "",
+        "last_sync": get_setting(s, "last_sync"), "counts_msg": request.query_params.get("counts", ""),
+        "page": "networth" if came_from == "networth" else "home"})
+
+
+def _account_bills(s: Session, acc: Account) -> dict:
+    """The bills that come out of this account: each with its next due date and latest payment, and what's
+    still to come out before payday (the bill's account is the one you chose, else its latest payment's)."""
+    bills = s.exec(select(Bill).where(Bill.active == True).order_by(Bill.name)).all()  # noqa: E712
+    owners = bill_accounts(s, bills)
+    mine = [b for b in bills if owners.get(b.id) == acc.id]
+    now = today()
+    start, end = period_of(s, now)
+    sched = [r for r in bill_schedule(s, start, end, now) if r["bill"].id in {b.id for b in mine}]
+    paid = {(t.bill_id, t.bill_due_date) for t in s.exec(select(Transaction).where(Transaction.bill_id != None))}  # noqa: E711
+    pend = set(match_pending(s, mine))
+    rows = []
+    for b in mine:
+        last = s.exec(select(Transaction).where(Transaction.bill_id == b.id)
+                      .order_by(Transaction.date.desc())).first()
+        upcoming = [d for d in occurrences(b, now - timedelta(days=b.window_days), now + timedelta(days=400))
+                    if (b.id, d) not in paid and (b.id, d) not in pend]
+        nxt = upcoming[0] if upcoming else None
+        rows.append({"bill": b, "next": nxt, "last": last, "chosen": b.account_id == acc.id,
+                     "late": bool(nxt and nxt < now)})
+    rows.sort(key=lambda r: (r["next"] is None, r["next"] or now, r["bill"].name.lower()))
+    to_come = [r for r in sched if r["status"] in ("due", "missed")]
+    owed = sum(r["bill"].amount for r in to_come)
+    out = {"rows": rows, "to_come": to_come, "owed": owed, "end": end, "paid": [r for r in sched if r["status"] == "paid"]}
+    if acc.type not in OWED_TYPES and to_come:
+        out["after"] = account_balance(s, acc) - owed
+    return out
+
+
+@app.post("/accounts/{acc_id}/counts")
+def save_account_counts(acc_id: str, in_budget: bool = Form(False), count_spending: bool = Form(False),
+                        s: Session = Depends(session)):
+    """The account page's "What it counts towards" switches: the same two ticks as Settings → Accounts."""
+    acc = s.get(Account, acc_id)
+    if not acc:
+        return back("/")
+    was = acc.count_spending
+    acc.in_budget, acc.count_spending = in_budget, count_spending
+    s.add(acc)
+    s.commit()
+    if was != count_spending:
+        recategorise_all(s)  # bills paid to or from this account may change
+    return back(f"/accounts/{acc_id}?counts=saved#counts")
 
 
 @app.post("/bank/connect")
