@@ -93,7 +93,7 @@ def build(s: Session, today: date, months: int = 12) -> dict:
 
     assets, debts = [], []
     for a in accounts:
-        row = {"name": a.name, "detail": a.institution, "amount": now[a.id], "href": f"/accounts/{a.id}"}
+        row = {"name": a.name, "detail": a.institution, "amount": now[a.id], "href": f"/accounts/{a.id}?from=networth"}
         (debts if a.type in OWED_TYPES or now[a.id] < 0 else assets).append(row)
     for item in loans:
         loan = item["loan"]

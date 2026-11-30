@@ -3,7 +3,7 @@
 {% block title %}{{ acc.name }} · Payday{% endblock %}
 {% block content %}
 {% set owed = acc.type in ('CREDITCARD', 'LOAN') %}
-<p class="small"><a href="/#accounts">Overview</a></p>
+<p class="small">{% if came_from == 'networth' %}<a href="/networth">Net worth</a>{% else %}<a href="/#accounts">Overview</a>{% endif %}</p>
 <div class="pagehead">
   <div>
     <h1>{{ acc.name }}</h1>
@@ -19,6 +19,61 @@
   <div class="kpi"><b class="{{ 'neg' if with_pending < 0 }}">{{ with_pending|money }}</b><span>Balance with {{ pending_count }} pending{% if own %}, from your opening balance{% endif %}</span></div>
   {% if own %}<div class="kpi"><b class="{{ '' if gap|abs < 0.005 else 'neg' }}">{{ 'Matches' if gap|abs < 0.005 else gap|money(True) }}</b>
     <span>{% if gap|abs < 0.005 %}Your opening balance plus transactions equals the bank’s balance{% else %}Bank’s balance less your opening balance plus transactions. Something is missing or different{% endif %}</span></div>{% endif %}
+</div>
+
+<nav class="acc-jump small" aria-label="On this page"><a href="#transactions">Transactions</a><a href="#bills">Bills</a><a href="#balance-history">Balance over time</a><a href="#sync">Bank sync</a><a href="#counts">What it counts towards</a></nav>
+
+<div class="grid2 acc-about">
+  <section class="block" id="bills">
+    <header><h2>Bills from this account</h2><span class="small"><a href="/calendar">Calendar</a> · <a href="/bills">All bills</a></span></header>
+    {% if bills.rows %}
+    {% if bills.to_come or bills.paid %}<p class="small {{ 'neg' if bills.after is defined and bills.after < -0.005 else 'muted' }}" style="margin:0 0 .6rem">
+      {% if bills.to_come %}{{ bills.owed|money }} still to come out before {{ bills.end|daybefore|nice }}{% if bills.after is defined %}, leaving {{ bills.after|money }} before day-to-day spending{% endif %}.
+      {% else %}Every bill due this pay period has been paid.{% endif %}
+      {% if bills.paid %}{{ bills.paid|length }} paid so far, {{ bills.paid|map(attribute='amount')|sum|money }}.{% endif %}</p>{% endif %}
+    <ul class="billrows">
+      {% for r in bills.rows %}{% set b = r.bill %}
+      <li class="{{ 'late' if r.late else ('due' if r.next and r.next < bills.end else '') }}">
+        {% if r.next %}<span class="when"><b>{{ r.next.day }}</b>{{ r.next.strftime('%b') }}</span>{% else %}<span class="when"><b>–</b></span>{% endif %}
+        <a href="/bills/{{ b.id }}" class="what">{{ b.name }}<small>{{ b.frequency|capitalize }}{% if r.late %}, no payment seen, was due {{ r.next|nice }}{% elif r.next %}, next due {{ r.next|nice }}{% endif %}{% if r.last %}. Last paid {{ (-r.last.amount)|money|striptags }} on {{ r.last.date|nice }}{% endif %}{% if not r.chosen %}. Worked out from its payments{% endif %}</small></a>
+        <span class="amt">{{ b.amount|money }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted empty-note">No bills come out of this account. A bill shows here when you choose this account for it, or once one of its payments comes from here.</p>
+    {% endif %}
+  </section>
+
+  <div class="acc-side">
+  <section class="block" id="sync">
+    {% set conn_bad = acc.bank_status and acc.bank_status != 'ACTIVE' %}
+    <header><h2>Bank sync</h2>{% if acc is stale %}<span class="chip late">Behind</span>{% else %}<span class="chip paid">Up to date</span>{% endif %}</header>
+    <dl class="acc-facts">
+      <div><dt>Connection</dt><dd class="{{ 'neg' if conn_bad }}">{% if conn_bad %}Needs attention at <a href="https://my.akahu.nz" rel="noopener">my.akahu.nz</a>{% elif acc.bank_status %}Connected through Akahu{% else %}Not reported yet{% endif %}</dd></div>
+      <div><dt>Transactions</dt><dd class="{{ 'neg' if acc is stale }}">From the bank {{ acc.refreshed_txns|freshness }}</dd></div>
+      <div><dt>Balance</dt><dd>From the bank {{ acc.refreshed_balance|freshness }}</dd></div>
+      <div><dt>Payday’s last sync</dt><dd>{{ last_sync or 'Not yet' }}</dd></div>
+    </dl>
+    <form class="admin-only" method="post" action="/sync" style="margin-top:.75rem"><button class="quiet small" data-sync-start>Sync now</button></form>
+  </section>
+
+  <section class="block" id="counts">
+    <header><h2>What it counts towards</h2>{% if counts_msg == 'saved' %}<span class="small pos" role="status">Saved</span>{% endif %}</header>
+    <dl class="acc-facts">
+      <div><dt>Balance</dt><dd>{% if acc.in_budget %}Counts as money you can spend{% else %}Not counted in money you can spend{% endif %}</dd></div>
+      <div><dt>Spending</dt><dd>{% if acc.count_spending %}Its income and spending are part of your budget{% else %}Left out of your budget{% endif %}</dd></div>
+      <div><dt>Net worth</dt><dd>Always counted{% if owed %}, as money owed{% endif %}. <a href="/networth">See net worth</a></dd></div>
+    </dl>
+    <form class="admin-only" method="post" action="/accounts/{{ acc.id }}/counts" style="margin-top:.5rem">
+      <div class="actions" style="gap:0 1.25rem">
+        <label class="check"><input type="checkbox" name="in_budget" value="true" {% if acc.in_budget %}checked{% endif %}> Balance counts</label>
+        <label class="check"><input type="checkbox" name="count_spending" value="true" {% if acc.count_spending %}checked{% endif %}> Budget counts</label>
+        <button class="quiet small">Save</button>
+      </div>
+    </form>
+  </section>
+  </div>
 </div>
 
 
@@ -72,7 +127,7 @@
   Pending transactions are included on their dates and marked. Your banking app leaves them out of its Balance column, so from
   the first pending row onwards the two will differ by the pending amounts.</p>
 
-<section class="section" style="margin-top:1.25rem">
+<section class="section" id="transactions" style="margin-top:1.25rem">
   <div class="listhead" style="margin-top:0">
     <h2>{{ 'All transactions' if all else 'Transactions' }} <small>{{ rows|length }}{% if rows %}: {{ shown_in|money }} in, {{ shown_out|money }} out{% endif %}</small></h2>
     <a class="small" href="/accounts/{{ acc.id }}{{ '' if all else '?all=1' }}">{{ 'Show by pay period' if all else 'Show everything' }}</a>

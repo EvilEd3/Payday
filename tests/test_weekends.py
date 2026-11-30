@@ -48,4 +48,7 @@ def test_overview_shows_weekends_and_header_sync_button(client):
             s.commit()
     assert 'class="pc-wknd"' in html and ("weekend" in html or "No weekends" in html)
     assert "data-sync-head" in html and 'action="/sync"' in html
+    assert 'id="sync-pop"' in html and '<span class="lbl">Sync</span>' in html  # labelled, with a details window
+    side = html[html.index('<nav class="side"'):html.index("</nav>")]
+    assert side.index('href="/summary"') < side.index('href="/transactions"')  # Summary leads Spending
 

@@ -98,9 +98,20 @@
     <p class="pc-say">a day {{ until }}</p>
     <p class="pc-note">No pay has landed this period yet, so this comes from your balances: {{ d.free|money }} free after {{ d.to_come|money }} of bills to come.</p>
   {% elif d.budget_per_day >= 0 %}
-    <h1 id="headline" class="pc-figure">{{ d.budget_per_day|money }}</h1>
-    <p class="pc-say">{% if d.calendar %}a day for the rest of the month{% else %}a day until payday, {{ d.payday|long }}{% endif %}</p>
+    {% set weighted = d.weekend_weight != 1 %}{% set weekend_today = d.today.weekday() >= 5 %}
+    <div class="pc-rates">
+      <div>
+        <h1 id="headline" class="pc-figure">{{ (d.weekend_rate if weighted and weekend_today else d.weekday_rate)|money }}</h1>
+        <p class="pc-say">{% if weighted and weekend_today %}a weekend day, {{ d.weekday_rate|money }} on weekdays{% elif weighted %}a weekday, {{ d.weekend_rate|money }} on Sat and Sun{% elif d.calendar %}a day for the rest of the month{% else %}a day until payday, {{ d.payday|long }}{% endif %}</p>
+      </div>
+      <div class="pc-week">
+        <b>{{ d.week_amount|money }}</b>
+        <span>{% if d.week_to_payday %}{{ 'to the end of the month' if d.calendar else 'until payday, ' ~ d.payday|nice }}{% else %}this week, {{ d.today|nice }} to {{ d.week_end|nice }}{% endif %}</span>
+      </div>
+    </div>
     <p class="pc-note">{{ d.budget_left|money }} is left in your counted accounts after the {{ d.to_come|money }} of bills still to come.
+      {% if weighted %}Saturdays and Sundays get {{ 'more' if d.weekend_weight > 1 else 'less' }} because you usually spend about {{ ((d.weekend_weight - 1)|abs * 100)|round|int }}% {{ 'more' if d.weekend_weight > 1 else 'less' }} on them.{% endif %}
+      {% if d.stretch_amount is not none %}{{ d.stretch_start|nice }} to {{ d.stretch_end|nice }} then has {{ d.stretch_amount|money }} {{ 'until the 1st' if d.calendar else 'until payday, ' ~ d.payday|long }}.{% elif weighted and not d.calendar %}Payday is {{ d.payday|long }}.{% endif %}
       {% if d.pace >= 0 %}You’re {{ d.pace|money }} under pace.{% else %}You’re {{ (-d.pace)|money }} over pace.{% endif %}</p>
   {% else %}
     <h1 id="headline" class="pc-figure over">{{ (-d.budget_left)|money }}</h1>
