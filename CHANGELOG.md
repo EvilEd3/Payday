@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **Each account's own page** now shows the bills that come out of it (next due, last paid, and what's left after
+  the ones still to come before payday), its bank sync (connection, when the bank last sent transactions and the
+  balance, and a Sync now button), and what it counts towards, with the Balance counts and Budget counts switches
+  right there. Links at the top jump to each part. Opened from Net worth, its back link returns there.
+
 ## 1.7.1
 
 - **"Left" goes by your balances**: on the pay card, "Left" is now what's in the accounts that count towards the

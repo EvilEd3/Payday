@@ -1221,3 +1221,16 @@ body.viewer .ck li { grid-template-columns: 1.35rem minmax(0, 1fr) auto; }
 }
 .leftover { padding: .7rem .9rem; border-radius: 12px; background: var(--sunk); margin: 0; }
 .txns .chip.ev { background: var(--flax-soft); color: var(--flax); }
+
+/* an account's own page: its bills, bank sync and what it counts towards */
+.acc-about { margin-top: 1.25rem; }
+.acc-side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+dl.acc-facts { margin: 0; display: grid; }
+dl.acc-facts div { display: grid; grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr); gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); font-size: .9375rem; }
+dl.acc-facts div:first-child { border-top: 0; padding-top: 0; }
+dl.acc-facts dt { color: var(--muted); }
+dl.acc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { dl.acc-facts div { grid-template-columns: 1fr; gap: 0; } }
+.acc-jump { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .9rem; }
+.acc-jump a { color: var(--muted); }
+.acc-about .block, #transactions, #balance-history { scroll-margin-top: 4.5rem; }
