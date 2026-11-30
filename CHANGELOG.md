@@ -10,6 +10,12 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
   window listing each step of the sync as it runs, on any page. When it finishes, **Show updated figures** reloads the
   page. Tap away, press Escape or the × to close it.
 - **Summary leads the Spending menu**: it now sits above Transactions in the sidebar.
+- **Weekend amounts and this week**: the pay card's big figure is now what you can spend on a weekday, with what a
+  Saturday or Sunday gets beside it. Weekends get more (or less) in line with how you usually spend on them, worked
+  out from the last six months of day-to-day spending; with under four weeks of history, or less than a 10%
+  difference, every day gets the same. Next to it is what this week gets, from today to Sunday, or to the day before
+  payday when that comes first. When payday falls in the following week, the note says what that last stretch has.
+  Everything still adds up to the same Left.
 
 ## 1.7.1
 

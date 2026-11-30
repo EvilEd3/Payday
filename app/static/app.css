@@ -337,6 +337,12 @@ th.sortable[aria-sort] { color: var(--ink); font-weight: 700; }
 .pc-figure.over { text-decoration: underline wavy color-mix(in srgb, var(--on-hero) 45%, transparent) 3px; text-underline-offset: .12em; }
 .pc-say { font-size: clamp(1.0625rem, 2.6vw, 1.375rem); font-weight: 600; letter-spacing: -0.015em; margin: .55rem 0 .35rem; }
 .pc-note { max-width: 40rem; margin: 0; opacity: .82; font-size: .9375rem; }
+.pc-rates { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .25rem clamp(1rem, 4vw, 2.5rem); margin-bottom: 1rem; }
+.pc-rates .pc-say { margin-bottom: 0; }
+.pc-week { padding-left: clamp(1rem, 4vw, 2.5rem); border-left: 2px solid color-mix(in srgb, var(--on-hero) 22%, transparent); margin-bottom: .2rem; }
+.pc-week b { display: block; font-size: clamp(2rem, 7vw, 3.25rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.pc-week > span { display: block; font-weight: 600; font-size: .9375rem; opacity: .85; margin-top: .35rem; }
+@media (max-width: 600px) { .pc-week { border-left: 0; padding-left: 0; margin-top: .9rem; } }
 .paybar { display: flex; gap: 3px; height: .8rem; margin-top: clamp(1.25rem, 4vw, 2rem); border-radius: 99px; overflow: hidden; }
 .paybar span { flex-basis: 0; min-width: 4px; }
 .pb-paid { background: var(--on-hero); }
