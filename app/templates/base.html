@@ -50,8 +50,8 @@
     <a class="brand" href="/"><img src="/static/icon-192.png" alt="" width="26" height="26"><span>Payday</span></a>
     <div class="sg">{{ navlink('/', 'home', 'Overview', 'home') }}</div>
     <div class="sg"><span class="sg-h">Spending</span>
-      {{ navlink('/transactions', 'transactions', 'Transactions', 'transactions', rc_badge) }}
       {{ navlink('/summary', 'summary', 'Summary', 'summary') }}
+      {{ navlink('/transactions', 'transactions', 'Transactions', 'transactions', rc_badge) }}
       {{ navlink('/payees', 'payees', 'Payees', 'payees') }}</div>
     <div class="sg"><span class="sg-h">Planning</span>
       {{ navlink('/bills', 'bills', 'Bills', 'bills') }}
@@ -69,8 +69,8 @@
   {% if me %}{{ switcher() }}{% endif %}
   {% if me %}
   <div class="who">
-    {% if prof %}<form class="admin-only" method="post" action="/sync"><button class="icon syncbtn{{ ' spinning' if sync_running() }}" data-sync-start data-sync-head aria-label="Sync with your bank now" title="Sync now">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></svg></button></form>
+    {% if prof %}<form class="admin-only" method="post" action="/sync"><button class="syncbtn{{ ' spinning' if sync_running() }}" data-sync-head aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-pop" title="Sync with your bank now">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></svg><span class="lbl">{{ 'Syncing…' if sync_running() else 'Sync' }}</span></button></form>
     {{ privacy_button() }}{% endif %}
     <details class="usermenu">
       <summary aria-label="Your account">{{ badge(me) }}</summary>
@@ -84,6 +84,15 @@
   </div>
   {% endif %}
 </header>
+{% if me and prof %}
+<div id="sync-pop" class="syncpop admin-only" role="dialog" aria-labelledby="sync-pop-h" aria-live="polite" hidden>
+  <button type="button" class="icon x" aria-label="Close" data-sync-pop-close>×</button>
+  <h3 id="sync-pop-h">Syncing with Akahu…</h3>
+  <ol class="sync-steps"></ol>
+  <p class="muted small sync-meta"></p>
+  <p class="syncpop-foot"><button type="button" class="small" data-sync-reload hidden>Show updated figures</button></p>
+</div>
+{% endif %}
 
 <main>{% block content %}{% endblock %}</main>
 <footer class="sitefoot"><nav aria-label="About"><a href="/help">Help</a><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/legal/security">Security</a><a href="/contact">Contact</a><a class="ver" href="/updates" data-version="{{ version }}" title="What’s new in each version">Payday {{ version }}</a></nav></footer>

@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **Sync button says Sync**: the button at the top right now has a label as well as the icon, and pressing it opens a
+  window listing each step of the sync as it runs, on any page. When it finishes, **Show updated figures** reloads the
+  page. Tap away, press Escape or the × to close it.
+- **Summary leads the Spending menu**: it now sits above Transactions in the sidebar.
+
 ## 1.7.1
 
 - **"Left" goes by your balances**: on the pay card, "Left" is now what's in the accounts that count towards the
