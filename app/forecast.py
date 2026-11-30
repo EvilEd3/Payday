@@ -296,3 +296,130 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         last_sync=get_setting(session, "last_sync"),
         last_sync_status=get_setting(session, "last_sync_status"),
     )
+
+
+# ---------- forecasts: pays still to come ----------
+# A future pay is planned, not measured: it starts from the pay you usually get (or one you've told Payday about),
+# takes off the bills due in it at their usual amounts and what goals and events set aside each pay, and shares
+# the rest across its days. Nothing left over from earlier pays is carried forward, so each pay stands on its own.
+FORECAST_DAYS = 366  # how far ahead you can step: pays starting within a year
+USUAL_PAYS = 3  # the usual pay is the median of this many finished pays
+STRIP = 6  # pays shown as chips under a forecast
+
+
+def pay_changes(session: Session) -> list[dict]:
+    """Pay changes you've told Payday about, oldest first: [{"from": date, "amount": float}]."""
+    import json
+    try:
+        rows = json.loads(get_setting(session, "pay_changes") or "[]")
+        out = [{"from": date.fromisoformat(r["from"]), "amount": float(r["amount"])} for r in rows]
+    except (ValueError, KeyError, TypeError):
+        return []
+    return sorted(out, key=lambda r: r["from"])
+
+
+def pay_overrides(session: Session) -> dict[date, float]:
+    """One-off amounts for single future pays: {the pay's first day: amount}."""
+    import json
+    try:
+        return {date.fromisoformat(k): float(v) for k, v in json.loads(get_setting(session, "pay_overrides") or "{}").items()}
+    except (ValueError, AttributeError, TypeError):
+        return {}
+
+
+def usual_pay(session: Session, today: date) -> tuple[float, int]:
+    """(the pay you usually get, how many finished pays it comes from): the median income of the last few pays
+    that had any, from accounts that count towards the budget. Falls back to this pay's income so far."""
+    cycle = get_cycle(session)
+    cats = {c.id: c for c in session.exec(select(Category))}
+    accs = {a.id: a for a in session.exec(select(Account))}
+
+    def income(offset: int) -> float:
+        start, end = pay_period(today, cycle, offset=offset)
+        txns = session.exec(select(Transaction).where(Transaction.date >= start, Transaction.date < end)).all()
+        return sum(t.amount for t in txns if t.amount > 0 and counts(t, accs)
+                   and t.category_id in cats and cats[t.category_id].kind == "income")
+    pays = [v for v in (income(-k) for k in range(1, USUAL_PAYS + 1)) if v > 0.005]
+    if not pays:
+        return income(0), 0
+    pays.sort()
+    mid = len(pays) // 2
+    return (pays[mid] if len(pays) % 2 else (pays[mid - 1] + pays[mid]) / 2), len(pays)
+
+
+def expected_pay(start: date, usual: float, changes: list[dict], overrides: dict) -> tuple[float, str]:
+    """(what a future pay starting on `start` brings in, where that comes from: "usual", "change" or "override")."""
+    if start in overrides:
+        return overrides[start], "override"
+    later = [c for c in changes if c["from"] <= start]
+    if later:
+        return later[-1]["amount"], "change"
+    return usual, "usual"
+
+
+def max_forecast_offset(session: Session, today: date) -> int:
+    cycle = get_cycle(session)
+    k = 0
+    while k < 400 and pay_period(today, cycle, offset=k + 1)[0] <= today + timedelta(days=FORECAST_DAYS):
+        k += 1
+    return k
+
+
+def _plan(session: Session, today: date):
+    """What every forecast shares: the usual pay, pay changes, goals and events as they stand this pay."""
+    from . import events
+    from .goals import all_goals
+    cycle = get_cycle(session)
+    accs = session.exec(select(Account)).all()
+    balances = {a.id: account_balance(session, a) for a in accs}
+    acc_map = {a.id: a for a in accs}
+    cats = {c.id: c for c in session.exec(select(Category))}
+    kind = lambda t: cats[t.category_id].kind if t.category_id in cats else "expense"  # noqa: E731
+    now_start, now_end = pay_period(today, cycle)
+    goals = [g for g in all_goals(session, today, balances)
+             if g["goal"].budget_it and not g["done"] and g["per_pay"] and g["goal"].target_date]
+    # an event set aside over several pays keeps taking the same share until its date; one taken from a single
+    # pay has already had it all set aside
+    evs = [st for st in events.all_events(session, now_start, now_end, today)
+           if not st["event"].done and st["event"].spread and st["share"] > 0.004]
+    usual, n = usual_pay(session, today)
+    return dict(cycle=cycle, goals=goals, events=evs, usual=usual, usual_from=n, changes=pay_changes(session),
+                overrides=pay_overrides(session), weight=weekend_weight(session, today, acc_map, kind))
+
+
+def forecast_pay(session: Session, today: date, offset: int, plan: dict | None = None) -> dict:
+    """The planned figures for the pay `offset` pays after this one (offset >= 1)."""
+    plan = plan or _plan(session, today)
+    start, payday = pay_period(today, plan["cycle"], offset=offset)
+    income, source = expected_pay(start, plan["usual"], plan["changes"], plan["overrides"])
+    bills = [{"bill": e["bill"], "due": e["due"], "amount": e["bill"].amount}
+             for e in bill_schedule(session, start, payday, today)]
+    goals = [{"goal": g["goal"], "amount": g["per_pay"]} for g in plan["goals"] if g["goal"].target_date >= start]
+    evs = [{"event": st["event"], "amount": st["share"]} for st in plan["events"] if st["event"].date >= start]
+    bills_total = sum(b["amount"] for b in bills)
+    goals_total = sum(g["amount"] for g in goals)
+    events_total = sum(e["amount"] for e in evs)
+    spending = income - bills_total - goals_total - events_total
+    days = (payday - start).days
+    rates = day_rates(max(spending, 0), start, payday, plan["weight"])
+    weekend = [d for d in (start + timedelta(n) for n in range(days)) if d.weekday() >= 5]
+    return dict(offset=offset, start=start, payday=payday, days=days, income=income, income_source=source,
+                bills=bills, bills_total=bills_total, goals=goals, goals_total=goals_total, events=evs,
+                events_total=events_total, spending=spending, per_day=spending / days if days else 0,
+                weekends=len({d.isocalendar()[:2] for d in weekend}), weekend_days=len(weekend), **rates)
+
+
+def build_forecast(session: Session, today: date, offset: int) -> dict:
+    """Everything the Overview shows for a pay still to come, with chips for the pays around it."""
+    last = max_forecast_offset(session, today)
+    offset = min(max(offset, 1), max(last, 1))
+    plan = _plan(session, today)
+    first = max(1, min(offset - STRIP // 2, last - STRIP + 1))
+    strip = [forecast_pay(session, today, k, plan) for k in range(first, min(first + STRIP, last + 1))]
+    f = next((p for p in strip if p["offset"] == offset), None) or forecast_pay(session, today, offset, plan)
+    low = min(strip, key=lambda p: p["weekday_rate"]) if len(strip) > 1 else None
+    return dict(f, calendar=plan["cycle"].calendar, frequency=plan["cycle"].frequency, today=today,
+                is_forecast=True, max_offset=last, strip=strip, low_offset=low["offset"] if low else None,
+                usual=plan["usual"], usual_from=plan["usual_from"], weekend_weight=plan["weight"],
+                changes=plan["changes"],
+                change=next((c for c in reversed(plan["changes"]) if c["from"] <= f["start"]), None))

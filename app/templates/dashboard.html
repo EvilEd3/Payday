@@ -67,7 +67,7 @@
 {% set base = [d.income, d.bills_total + d.goals_total + d.events_total + d.day_to_day + [d.budget_left, 0]|max]|max %}
 <section class="paycard" aria-labelledby="headline">
   <div class="pc-top">
-    {{ period_nav('/', d.offset, d.start, d.payday) }}
+    {{ period_nav('/', d.offset, d.start, d.payday, max_offset=d.max_offset) }}
     {% if not d.is_past %}
     {% set bd = d.all_accounts|bank_data %}
     <div class="pc-right">

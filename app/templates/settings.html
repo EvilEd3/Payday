@@ -8,6 +8,7 @@
   'renamed': 'Renamed.', 'merged': 'Merged.', 'invited': 'Invite link made.',
   'restored': 'Restored from the backup. Connect your bank again under Bank connection.', 'tokens': 'Saved.',
   'tested': 'Connection works.', 'forgot': 'Bank disconnected.', 'connected': 'Bank connected. The first sync has started.',
+  'change': 'Pay change saved. Forecast pays from that date use it.', 'change-gone': 'Pay change removed.',
   'emailsent': 'We’ve sent a link to your new email address. Open it to confirm.'} %}
 {% set problems = {
   'pushfail': 'The test didn’t reach any device. Turn notifications on again on the device you want them on.',
@@ -20,6 +21,7 @@
   'badcode': 'Your password or code wasn’t right.', 'bademail': 'Enter a valid email address that isn’t used by another account.',
   'badrule': 'A rule needs at least one condition and a category. If the text starts with re: it must be a valid pattern.',
   'opening': 'An opening balance needs both an amount and a date.',
+  'change-bad': 'A pay change needs the date it starts and the new amount.',
   'anchor': 'For weekly or fortnightly pay, give the date of one payday.',
   'badname': 'That name can’t be used. Usernames are 3 to 40 letters, numbers, dots, dashes or underscores, and can’t already be taken.',
   'notokens': 'Paste at least one token to save.', 'badtokens': 'Those tokens didn’t work, so they weren’t saved.',
@@ -58,6 +60,28 @@
     <label>Daily sync, hour of the day (0 to 23) <input name="sync_hour" type="number" min="0" max="23" inputmode="numeric" value="{{ sync_hour }}"></label>
     <div class="wide"><button>Save pay cycle</button></div>
   </form>
+
+  {% set pay = 'month' if pay_frequency == 'calendar' else 'pay' %}
+  <section class="panel paychanges" id="pay-changes" style="margin-top:1rem">
+    <h2>Pay changes</h2>
+    <p class="muted small">Forecasts on the Overview start from your usual {{ pay }}:
+      <strong>{{ usual_pay[0]|money }}</strong>{% if usual_pay[1] %}, the {{ 'middle' if usual_pay[1] > 1 else 'amount' }} of your last {{ usual_pay[1] if usual_pay[1] > 1 else '' }} {{ pay }}{{ 's' if usual_pay[1] > 1 }}{% else %}, this {{ pay }}’s income so far{% endif %}.
+      Got a pay rise coming, or fewer hours? Add the new amount and the date it starts, and each forecast {{ pay }} from then on uses it.</p>
+    {% if pay_changes %}
+    <ul class="accrows">
+      {% for c in pay_changes %}
+      <li><span><span>{{ c.amount|money }} a {{ pay }}</span><small>From {{ c.from|long }}{{ c.from.strftime(' %Y') }}</small></span>
+        <form method="post" action="/settings/pay-change/remove"><input type="hidden" name="start" value="{{ c.from.isoformat() }}"><button class="quiet small">Remove</button></form></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/settings/pay-change" class="fields">
+      <label>New usual {{ pay }} ($) <input class="amt-in" name="amount" inputmode="decimal" required placeholder="{{ '%.2f'|format(usual_pay[0]) }}"></label>
+      <label>From <input name="start" type="date" required></label>
+      <div class="wide"><button class="quiet">Add pay change</button></div>
+    </form>
+    <p class="muted small">For a one-off, like a bonus or a short {{ pay }}, step forward to that {{ pay }} on the Overview and use <strong>Change this {{ pay }}</strong>.</p>
+  </section>
 </div>
 
 {# ------------------------------------------------------------------ bank connection #}

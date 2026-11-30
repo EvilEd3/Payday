@@ -1258,3 +1258,29 @@ dl.acc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .accl .accrows li:first-child { padding-top: 0; }
 .accl .accrows li:last-child { padding-bottom: 0; }
 .kpi .u { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- forecast pays (Overview, stepping past this pay) ---------- */
+.paycard.ahead { background: var(--ahead-hero); }
+.paycard.ahead::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(135deg, transparent 0 22px, color-mix(in srgb, var(--on-hero) 4%, transparent) 22px 44px); }
+.paycard.ahead .pb-goal { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c6) 60%, var(--on-hero)) 0 3px, color-mix(in srgb, var(--c6) 60%, transparent) 3px 6px); }
+.paycard.ahead .paykey dt i.pb-goal { background: color-mix(in srgb, var(--c6) 60%, var(--on-hero)); }
+.fc-tags { display: inline-flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.fc-tag { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; font-weight: 650; padding: .2rem .65rem; border-radius: 99px;
+  background: color-mix(in srgb, var(--on-hero) 16%, transparent); }
+.fc-tag i { width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px dashed currentColor; }
+.fc-strip { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1.1rem; }
+.fc-strip a { font-size: .75rem; font-weight: 600; padding: .3rem .65rem; border-radius: 99px; color: var(--on-hero); text-decoration: none;
+  background: color-mix(in srgb, var(--on-hero) 10%, transparent); white-space: nowrap; }
+.fc-strip a:hover { background: color-mix(in srgb, var(--on-hero) 18%, transparent); }
+.fc-strip a.now { background: var(--hero); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-hero) 25%, transparent); }
+.fc-strip a.on { background: var(--on-hero); color: var(--ahead-hero); }
+.fc-strip a.low { box-shadow: inset 0 0 0 1.5px var(--flax); }
+@media (max-width: 600px) { .fc-strip { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * clamp(1.15rem, 4vw, 2.25rem)); padding-bottom: .2rem; } }
+details.paychange { margin-top: .9rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+details.paychange summary { cursor: pointer; font-weight: 600; font-size: .875rem; color: var(--ahead); }
+details.paychange form { margin-top: .6rem; }
+details.paychange > p { margin: .6rem 0 0; }
+.paychanges h2 { font-size: 1.05rem; margin: 0 0 .4rem; }
+.paychanges .accrows { margin: .6rem 0; }
+.paychanges .accrows li > span { display: grid; font-weight: 600; }
