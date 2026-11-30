@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **Card headings open their pages**: click a card's heading to open the page it sums up. On the Overview, Bills to
+  come opens Bills, Events coming up opens Events, Goals opens Goals, Accounts opens Net worth, and This pay, worked
+  out and Where it’s gone open Summary. On Summary, Top payees opens Payees and Bills and subscriptions opens Bills;
+  the Calendar's and an account's bill cards open Bills too. A small arrow beside the heading firms up on hover.
+
 ## 1.8.0
 
 - **Sync button says Sync**: the button at the top right now has a label as well as the icon, and pressing it opens a

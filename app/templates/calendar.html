@@ -72,7 +72,7 @@
 
 {% if c.bills %}
 <section class="block calbills">
-  <header><h2>Each bill this {{ unit }}</h2><a class="small" href="/bills">All bills</a></header>
+  <header><h2><a class="hlink" href="/bills">Each bill this {{ unit }}</a></h2><a class="small" href="/bills">All bills</a></header>
   <table class="nosearch calbilltable">
     <thead><tr><th>Bill</th><th class="opt">Due</th><th class="num">Paid</th><th class="num">{{ 'Missed' if c.is_past else 'Not paid yet' }}</th><th class="num">Total</th></tr></thead>
     <tbody>
