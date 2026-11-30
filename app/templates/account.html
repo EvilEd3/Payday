@@ -3,7 +3,7 @@
 {% block title %}{{ acc.name }} · Payday{% endblock %}
 {% block content %}
 {% set owed = acc.type in ('CREDITCARD', 'LOAN') %}
-<p class="small">{% if came_from == 'networth' %}<a href="/networth">Net worth</a>{% else %}<a href="/#accounts">Overview</a>{% endif %}</p>
+<p class="small">{% if came_from == 'networth' %}<a href="/networth">Net worth</a>{% else %}<a href="/accounts">Accounts</a>{% endif %}</p>
 <div class="pagehead">
   <div>
     <h1>{{ acc.name }}</h1>

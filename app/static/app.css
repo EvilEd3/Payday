@@ -1245,3 +1245,8 @@ dl.acc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .acc-jump { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .9rem; }
 .acc-jump a { color: var(--muted); }
 .acc-about .block, #transactions, #balance-history { scroll-margin-top: 4.5rem; }
+.accl { padding-top: .7rem; padding-bottom: .7rem; }
+.accl .accrows li { padding: .65rem 0; }
+.accl .accrows li:first-child { padding-top: 0; }
+.accl .accrows li:last-child { padding-bottom: 0; }
+.kpi .u { text-decoration: underline; text-underline-offset: 2px; }

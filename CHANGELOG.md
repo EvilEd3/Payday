@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+- **Accounts in the menu**: a new Accounts page, under Wealth in the sidebar and in More on a phone, lists every
+  account grouped as everyday, credit cards, savings, investments and KiwiSaver, and loans, with each group's total,
+  what counts towards your budget, and any account whose bank data is behind. Click an account to open its own page,
+  whose back link now returns to Accounts. The Overview's Accounts card links to it too.
+
 ## 1.8.0
 
 - **Sync button says Sync**: the button at the top right now has a label as well as the icon, and pressing it opens a

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Accounts · Payday{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>Accounts</h1>
+    <p class="sub">{{ count }} account{{ 's' if count != 1 }}{% if data %}. Bank data from {{ data.when|freshness }}{% endif %}. Open one for its transactions, bills, balance history and sync.</p>
+  </div>
+  <a class="btn quiet small admin-only" href="/settings?tab=accounts">Choose what counts</a>
+</div>
+
+{% if groups %}
+<div class="kpis">
+  <div class="kpi"><b class="{{ 'neg' if counted < 0 }}">{{ counted|money }}</b><span>Counted towards your budget</span></div>
+  <a class="kpi" href="/networth"><b class="{{ 'neg' if net < 0 }}">{{ net|money }}</b><span>All accounts together, less what’s owed. <span class="u">Net worth</span> adds what loans bought</span></a>
+</div>
+
+{% for g in groups %}
+<section class="section">
+  <div class="listhead"><h2>{{ g.name }} <small>{{ g.rows|length }}</small></h2><span class="m-right {{ 'neg' if g.total < 0 }}" style="font-weight:650">{{ g.total|money }}</span></div>
+  <div class="panel accl">
+    <ul class="accrows">
+      {% for a in g.rows %}
+      {% set bal = balances[a.id] %}{% set f = forecast.get(a.id) %}
+      <li class="{{ '' if a.in_budget else 'off' }}">
+        <a href="/accounts/{{ a.id }}">{{ a.name }}
+          <small>{% if a.nickname and a.bank_name and a.bank_name != a.nickname %}{{ a.bank_name }}, {% endif %}{{ a.institution }}{{ ', ' if a.institution }}{{ a.type|acctype }}{% if not a.in_budget %}. Balance not counted{% endif %}{% if not a.count_spending %}. Spending left out of the budget{% endif %}</small>
+          {% if a is stale %}<small class="neg">{% if a.bank_status and a.bank_status != 'ACTIVE' %}The bank connection needs attention{% else %}Bank data from {{ a.refreshed_txns|freshness }}{% endif %}</small>{% endif %}
+          {% if f %}<small class="{{ 'neg' if f.short }}">{{ f.end|money }} after {{ f.bills|length }} bill{{ 's' if f.bills|length != 1 }} to come{% if f.short %}, short on {{ f.low_date|nice }}{% endif %}</small>{% endif %}</a>
+        <span class="amt {{ 'neg' if bal < 0 }}">{{ bal|money }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endfor %}
+{% else %}
+<p class="empty">Accounts appear after your first sync.</p>
+{% endif %}
+{% endblock %}
