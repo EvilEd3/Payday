@@ -181,6 +181,24 @@ def weekend_weight(session: Session, today: date, acc_map: dict, kind) -> float:
     return 1.0 if abs(w - 1) < 0.1 else w
 
 
+DAY_RATES = {"flat": "Flat", "spending": "Weekends weighted from my spending",
+             "1.25": "Weekends get 1.25 times a weekday", "1.5": "Weekends get 1.5 times a weekday"}
+
+
+def day_rate_mode(session: Session) -> str:
+    """How the day rate is worked out (Settings, Pay cycle): flat unless chosen otherwise."""
+    mode = get_setting(session, "day_rate") or "flat"
+    return mode if mode in DAY_RATES else "flat"
+
+
+def day_rate_weight(session: Session, today: date, acc_map: dict, kind, mode: str | None = None) -> float:
+    """What a Saturday or Sunday gets as a share of a weekday, by the chosen day rate."""
+    mode = mode or day_rate_mode(session)
+    if mode == "spending":
+        return weekend_weight(session, today, acc_map, kind)
+    return float(mode) if mode != "flat" else 1.0
+
+
 def day_rates(left: float, today: date, payday: date, weight: float) -> dict:
     """Share what's left across the days to payday, a weekend day getting `weight` times a weekday.
 
@@ -264,7 +282,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     days_gone = period_days - days_left
     free = balance - to_come - buffer
 
-    weight = 1.0 if is_past or not weekend_days else weekend_weight(session, today, acc_map, kind)
+    weight = 1.0 if is_past or not weekend_days else day_rate_weight(session, today, acc_map, kind)
     rates = day_rates(max(budget_left, 0), today, payday, weight) if not is_past else {}
 
     by_cat = defaultdict(float)
@@ -292,7 +310,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         categories=top, cat_max=top[0][2] if top else 1, cat_total=sum(x[2] for x in top) or 1,
         limits=category_limits(Ctx(session, today), offset), pending_total=pending_total,
         forecast={} if is_past else account_forecast(session, upcoming, all_accounts, balances, today),
-        pending_count=len(pending), weekend_weight=weight, **rates,
+        pending_count=len(pending), weekend_weight=weight, day_rate=day_rate_mode(session), **rates,
         last_sync=get_setting(session, "last_sync"),
         last_sync_status=get_setting(session, "last_sync_status"),
     )
@@ -384,7 +402,8 @@ def _plan(session: Session, today: date):
            if not st["event"].done and st["event"].spread and st["share"] > 0.004]
     usual, n = usual_pay(session, today)
     return dict(cycle=cycle, goals=goals, events=evs, usual=usual, usual_from=n, changes=pay_changes(session),
-                overrides=pay_overrides(session), weight=weekend_weight(session, today, acc_map, kind))
+                overrides=pay_overrides(session), weight=day_rate_weight(session, today, acc_map, kind),
+                mode=day_rate_mode(session))
 
 
 def forecast_pay(session: Session, today: date, offset: int, plan: dict | None = None) -> dict:
@@ -420,6 +439,24 @@ def build_forecast(session: Session, today: date, offset: int) -> dict:
     low = min(strip, key=lambda p: p["weekday_rate"]) if len(strip) > 1 else None
     return dict(f, calendar=plan["cycle"].calendar, frequency=plan["cycle"].frequency, today=today,
                 is_forecast=True, max_offset=last, strip=strip, low_offset=low["offset"] if low else None,
-                usual=plan["usual"], usual_from=plan["usual_from"], weekend_weight=plan["weight"],
+                usual=plan["usual"], usual_from=plan["usual_from"], weekend_weight=plan["weight"], day_rate=plan["mode"],
                 changes=plan["changes"],
                 change=next((c for c in reversed(plan["changes"]) if c["from"] <= f["start"]), None))
+
+
+def day_rate_previews(session: Session, today: date) -> list[dict]:
+    """Each day rate choice with what it would give this pay now, for Settings to show side by side.
+
+    [{"mode", "label", "weight", "weekday_rate", "weekend_rate", "week_amount", ...}]; the figures are left out
+    (None) when this pay has nothing left to share yet."""
+    d = build_dashboard(session, today)
+    acc_map = {a.id: a for a in d["all_accounts"]}
+    cats = {c.id: c for c in session.exec(select(Category))}
+    kind = lambda t: cats[t.category_id].kind if t.category_id in cats else "expense"  # noqa: E731
+    live = d["income"] > 0 and d["budget_left"] > 0
+    out = []
+    for mode, label in DAY_RATES.items():
+        weight = day_rate_weight(session, today, acc_map, kind, mode)
+        rates = day_rates(d["budget_left"], today, d["payday"], weight if d["weekend_days"] else 1.0) if live else {}
+        out.append(dict(mode=mode, label=label, weight=weight, **rates))
+    return out

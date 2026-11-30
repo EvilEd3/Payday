@@ -39,7 +39,7 @@ from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invi
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
                        trends)
-from .forecast import (OWED_TYPES, usual_pay, build_forecast, max_forecast_offset, pay_changes, pay_overrides, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
+from .forecast import (OWED_TYPES, usual_pay, day_rate_mode, day_rate_previews, DAY_RATES, build_forecast, max_forecast_offset, pay_changes, pay_overrides, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
                        counts_as_day_to_day)
 from .periods import FREQUENCIES, get_cycle, pay_period, period_of
 
@@ -2824,7 +2824,8 @@ def settings_page(request: Request, tab: str = "", s: Session = Depends(session)
                    buffer=get_setting(s, "buffer"), sync_hour=get_setting(s, "sync_hour"),
                    period=period_of(s, today()), pay_frequency=get_cycle(s).frequency,
                    pay_anchor=get_setting(s, "pay_anchor"), pay_changes=pay_changes(s),
-                   usual_pay=usual_pay(s, today()))
+                   usual_pay=usual_pay(s, today()), day_rate=day_rate_mode(s),
+                   day_rate_previews=day_rate_previews(s, today()))
     elif tab == "accounts":
         accounts = s.exec(select(Account).order_by(Account.in_budget.desc(), Account.name)).all()
         ctx.update(accounts=accounts, balances={a.id: account_balance(s, a) for a in accounts},
@@ -2920,6 +2921,13 @@ def save_forecast_pay(start: str = Form(...), amount: str = Form(""), offset: in
         over[when] = round(value, 2)
     set_setting(s, "pay_overrides", json.dumps({k.isoformat(): v for k, v in sorted(over.items())}))
     return back(f"/?offset={max(offset, 1)}&msg={'pay' if value is not None else 'pay-reset'}")
+
+
+@app.post("/settings/day-rate")
+def save_day_rate(day_rate: str = Form("flat"), s: Session = Depends(session)):
+    """How the Overview's day rate shares what's left between weekdays and weekends."""
+    set_setting(s, "day_rate", day_rate if day_rate in DAY_RATES else "flat")
+    return back("/settings?tab=pay&msg=dayrate#day-rate")
 
 
 @app.post("/settings/pay-change")

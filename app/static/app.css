@@ -1284,3 +1284,13 @@ details.paychange > p { margin: .6rem 0 0; }
 .paychanges h2 { font-size: 1.05rem; margin: 0 0 .4rem; }
 .paychanges .accrows { margin: .6rem 0; }
 .paychanges .accrows li > span { display: grid; font-weight: 600; }
+
+/* Settings, Pay cycle: day rate choices, each with what it would give now */
+.rateopts { display: grid; gap: .5rem; }
+.rateopt { display: flex; gap: .75rem; align-items: flex-start; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.rateopt:has(input:checked) { border-color: var(--bush); box-shadow: inset 0 0 0 1px var(--bush); background: var(--bush-soft); }
+.rateopt input { margin-top: .2rem; accent-color: var(--bush); }
+.ro-body { display: grid; gap: .3rem; min-width: 0; }
+.ro-name { font-weight: 600; }
+.ro-figs { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .875rem; color: var(--muted); }
+.ro-figs b { color: var(--ink); font-weight: 700; }

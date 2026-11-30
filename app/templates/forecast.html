@@ -30,7 +30,7 @@
   <p class="pc-note">A forecast for the {{ pay }} starting {{ d.start|long }}. It starts from
     {% if d.income_source == 'override' %}the {{ d.income|money }} you set for this {{ pay }}{% elif d.income_source == 'change' %}your new pay of {{ d.income|money }}, from {{ d.change.from|nice }}{% else %}your usual {{ pay }} of {{ d.income|money }}{% endif %},
     takes off the {{ d.bills_total|money }} of bills due{% if d.goals_total or d.events_total %} and what {{ 'goals and events' if d.goals_total and d.events_total else ('goals' if d.goals_total else 'events') }} set aside{% endif %},
-    and shares the {{ d.spending|money }} left over its {{ d.days }} days.{% if weighted %} Saturdays and Sundays get {{ 'more' if d.weekend_weight > 1 else 'less' }}, as they do now.{% endif %}
+    and shares the {{ d.spending|money }} left over its {{ d.days }} days.{% if weighted %} Saturdays and Sundays get {{ ((d.weekend_weight - 1)|abs * 100)|round|int }}% {{ 'more' if d.weekend_weight > 1 else 'less' }}{{ ', as they do now' if d.day_rate == 'spending' else ', as set in Settings' }}.{% endif %}
     Nothing left from earlier {{ pay }}s is added in.</p>
   {% else %}
   <h1 id="headline" class="pc-figure over">{{ (-d.spending)|money }}</h1>
@@ -119,7 +119,7 @@
       {% if d.spending >= 0 %}
       {% if weighted %}
       <tr><td>Weekdays get</td><td class="num">{{ d.weekday_rate|money }}</td></tr>
-      <tr><td>Saturdays and Sundays get<div class="muted small">You usually spend about {{ ((d.weekend_weight - 1)|abs * 100)|round|int }}% {{ 'more' if d.weekend_weight > 1 else 'less' }} on them</div></td><td class="num">{{ d.weekend_rate|money }}</td></tr>
+      <tr><td>Saturdays and Sundays get<div class="muted small">{% if d.day_rate == 'spending' %}You usually spend about {{ ((d.weekend_weight - 1)|abs * 100)|round|int }}% {{ 'more' if d.weekend_weight > 1 else 'less' }} on them{% else %}{{ d.weekend_weight }} times a weekday, as set in Settings{% endif %}</div></td><td class="num">{{ d.weekend_rate|money }}</td></tr>
       {% else %}
       <tr><td>A day</td><td class="num">{{ d.weekday_rate|money }}</td></tr>
       {% endif %}
