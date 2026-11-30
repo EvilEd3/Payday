@@ -154,6 +154,52 @@ def weekends_left(today: date, payday: date) -> tuple[int, int]:
     return len({d.isocalendar()[:2] for d in weekend}), len(weekend)
 
 
+WEIGHT_DAYS = 182  # how far back weekend spending is compared with weekdays
+WEIGHT_MIN_DAYS = 28  # less history than this and every day gets the same
+
+
+def weekend_weight(session: Session, today: date, acc_map: dict, kind) -> float:
+    """How much more a Saturday or Sunday usually costs than a weekday, from the last six months of day-to-day
+    spending (1.0 = the same). Rounded to 5%, kept between half and two and a half times, and 1.0 when
+    there's under four weeks of history or the difference is under 10%."""
+    first = max(history_start(session, today), today - timedelta(days=WEIGHT_DAYS))
+    if (today - first).days < WEIGHT_MIN_DAYS:
+        return 1.0
+    txns = session.exec(select(Transaction).where(Transaction.date >= first, Transaction.date < today)).all()
+    txns = expand(session, [t for t in txns if counts(t, acc_map)])
+    spent = [0.0, 0.0]  # weekdays, weekends
+    for t in txns:
+        if counts_as_day_to_day(t, kind(t), acc_map):
+            spent[t.date.weekday() >= 5] -= t.amount
+    days = [0, 0]
+    for n in range((today - first).days):
+        days[(first + timedelta(n)).weekday() >= 5] += 1
+    if not days[0] or not days[1] or spent[0] <= 0 or spent[1] <= 0:
+        return 1.0
+    w = (spent[1] / days[1]) / (spent[0] / days[0])
+    w = min(max(round(w * 20) / 20, 0.5), 2.5)
+    return 1.0 if abs(w - 1) < 0.1 else w
+
+
+def day_rates(left: float, today: date, payday: date, weight: float) -> dict:
+    """Share what's left across the days to payday, a weekend day getting `weight` times a weekday.
+
+    Also what this week gets: today to Sunday, or to the day before payday if that comes first, and, when
+    payday falls in the week after, what that last stretch gets."""
+    days = [today + timedelta(n) for n in range(max((payday - today).days, 1))]
+    share = lambda d: weight if d.weekday() >= 5 else 1.0  # noqa: E731
+    units = sum(share(d) for d in days)
+    weekday = left / units if units else 0.0
+    week_end = min(today + timedelta(days=7 - today.weekday()), payday)  # the Monday after, or payday
+    week = [d for d in days if d < week_end]
+    rest = [d for d in days if d >= week_end]
+    return dict(weekday_rate=weekday, weekend_rate=weekday * weight,
+                week_amount=sum(share(d) for d in week) * weekday, week_end=week_end - timedelta(days=1),
+                week_to_payday=week_end == payday,
+                stretch_amount=sum(share(d) for d in rest) * weekday if rest and len(rest) < 7 else None,
+                stretch_start=rest[0] if rest else None, stretch_end=rest[-1] if rest else None)
+
+
 def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     offset = min(offset, 0)
     is_past = offset < 0
@@ -218,6 +264,9 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     days_gone = period_days - days_left
     free = balance - to_come - buffer
 
+    weight = 1.0 if is_past or not weekend_days else weekend_weight(session, today, acc_map, kind)
+    rates = day_rates(max(budget_left, 0), today, payday, weight) if not is_past else {}
+
     by_cat = defaultdict(float)
     for t in txns:
         if kind(t) == "expense":
@@ -243,7 +292,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         categories=top, cat_max=top[0][2] if top else 1, cat_total=sum(x[2] for x in top) or 1,
         limits=category_limits(Ctx(session, today), offset), pending_total=pending_total,
         forecast={} if is_past else account_forecast(session, upcoming, all_accounts, balances, today),
-        pending_count=len(pending),
+        pending_count=len(pending), weekend_weight=weight, **rates,
         last_sync=get_setting(session, "last_sync"),
         last_sync_status=get_setting(session, "last_sync_status"),
     )

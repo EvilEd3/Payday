@@ -1,0 +1,88 @@
+"""The pay card's weekday and weekend amounts, and what this week gets."""
+from datetime import date, timedelta
+
+import pytest
+
+from app.db import Account, Category, Transaction
+from app.forecast import build_dashboard, day_rates, weekend_weight
+
+
+def test_even_weight_shares_left_evenly_and_splits_the_week_at_sunday():
+    # Mon 30 Nov 2026, payday Thu 10 Dec: this week is Mon to Sun, then Mon 7 to Wed 9
+    r = day_rates(1000.0, date(2026, 11, 30), date(2026, 12, 10), 1.0)
+    assert r["weekday_rate"] == pytest.approx(100) and r["weekend_rate"] == pytest.approx(100)
+    assert r["week_amount"] == pytest.approx(700) and r["week_end"] == date(2026, 12, 6)
+    assert not r["week_to_payday"]
+    assert r["stretch_amount"] == pytest.approx(300)
+    assert (r["stretch_start"], r["stretch_end"]) == (date(2026, 12, 7), date(2026, 12, 9))
+
+
+def test_weekends_get_their_weight_and_everything_still_adds_up():
+    r = day_rates(1000.0, date(2026, 11, 30), date(2026, 12, 10), 1.5)
+    # 8 weekdays + 2 weekend days at 1.5 = 11 shares
+    assert r["weekday_rate"] == pytest.approx(1000 / 11)
+    assert r["weekend_rate"] == pytest.approx(1500 / 11)
+    assert r["week_amount"] + r["stretch_amount"] == pytest.approx(1000)
+    assert r["week_amount"] == pytest.approx(8000 / 11)
+
+
+def test_mid_week_counts_from_today_and_stops_before_a_payday_in_the_same_week():
+    # Wed 2 Dec, payday Sat 5 Dec: the week is Wed to Fri and is everything that's left
+    r = day_rates(300.0, date(2026, 12, 2), date(2026, 12, 5), 2.0)
+    assert r["week_to_payday"] and r["week_end"] == date(2026, 12, 4)
+    assert r["week_amount"] == pytest.approx(300) and r["stretch_amount"] is None
+
+
+def test_long_way_to_payday_has_no_last_stretch_sentence():
+    # Mon 30 Nov to payday Mon 21 Dec: after this week there are 14 days, more than a week
+    r = day_rates(2100.0, date(2026, 11, 30), date(2026, 12, 21), 1.0)
+    assert r["week_amount"] == pytest.approx(700) and r["stretch_amount"] is None
+
+
+def _spend(session, cat, start, days, weekday, weekend):
+    for n in range(days):
+        d = start + timedelta(n)
+        session.add(Transaction(id=f"t{n}", account_id="acc", date=d, description="SHOP",
+                                amount=-(weekend if d.weekday() >= 5 else weekday), category_id=cat.id))
+
+
+def _setup(session):
+    session.add(Account(id="acc", name="Everyday", type="CHECKING", balance_current=0))
+    cat = Category(name="Groceries", kind="expense")
+    session.add(cat)
+    session.flush()
+    return cat
+
+
+def test_weight_comes_from_weekend_spending_against_weekdays(session):
+    today = date(2026, 11, 30)
+    cat = _setup(session)
+    _spend(session, cat, today - timedelta(days=56), 56, 40, 60)
+    session.commit()
+    acc = {"acc": session.get(Account, "acc")}
+    assert weekend_weight(session, today, acc, lambda t: "expense") == pytest.approx(1.5)
+
+
+def test_small_differences_and_short_history_keep_days_even(session):
+    today = date(2026, 11, 30)
+    cat = _setup(session)
+    _spend(session, cat, today - timedelta(days=56), 56, 50, 52)
+    session.commit()
+    acc = {"acc": session.get(Account, "acc")}
+    assert weekend_weight(session, today, acc, lambda t: "expense") == 1.0
+    assert weekend_weight(session, today - timedelta(days=40), acc, lambda t: "expense") == 1.0  # 16 days
+
+
+def test_weight_is_capped(session):
+    today = date(2026, 11, 30)
+    cat = _setup(session)
+    _spend(session, cat, today - timedelta(days=56), 56, 10, 90)
+    session.commit()
+    acc = {"acc": session.get(Account, "acc")}
+    assert weekend_weight(session, today, acc, lambda t: "expense") == 2.5
+
+
+def test_dashboard_carries_the_rates(session):
+    d = build_dashboard(session, date(2026, 11, 30))
+    for k in ("weekend_weight", "weekday_rate", "weekend_rate", "week_amount", "week_end", "week_to_payday"):
+        assert k in d
