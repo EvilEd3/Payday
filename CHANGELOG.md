@@ -6,6 +6,8 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.8.0
+
 - **Sync button says Sync**: the button at the top right now has a label as well as the icon, and pressing it opens a
   window listing each step of the sync as it runs, on any page. When it finishes, **Show updated figures** reloads the
   page. Tap away, press Escape or the × to close it.
