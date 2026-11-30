@@ -6,6 +6,21 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.9.0
+
+- **Look ahead at pays to come**: on the Overview, the › arrow beside the pay dates now steps past this pay into
+  forecasts, up to a year ahead. A forecast pay has its own colour (blue in the default scheme) and a Forecast tag, so
+  it can't be mistaken for the live pay. It shows what a weekday and a Saturday or Sunday get, what the first week
+  gets, the bills due at their usual amounts, what goals and events set aside, and **This pay, forecast**, which works it
+  all out. Chips under the card jump between the next six pays, and the tightest one is outlined.
+  A forecast starts from your usual pay (the middle of your last three), takes off the bills due in it and the same
+  per-pay amounts your goals and events set aside now, and shares the rest over its days with weekends weighted as
+  they are today. Nothing left from earlier pays is carried forward, so each pay stands on its own. This pay stays
+  live, from your balances.
+- **Pay changes**: in Settings, Pay cycle, add a new usual pay and the date it starts (a pay rise, fewer hours).
+  Forecast pays from that date use it and show a New pay tag. For a one-off, such as a bonus or a short pay, open
+  **Change this pay** on that forecast.
+
 ## 1.8.1
 
 - **Accounts in the menu**: a new Accounts page, under Wealth in the sidebar and in More on a phone, lists every

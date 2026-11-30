@@ -39,7 +39,7 @@ from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invi
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
                        trends)
-from .forecast import (OWED_TYPES, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
+from .forecast import (OWED_TYPES, usual_pay, build_forecast, max_forecast_offset, pay_changes, pay_overrides, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
                        counts_as_day_to_day)
 from .periods import FREQUENCIES, get_cycle, pay_period, period_of
 
@@ -1319,7 +1319,13 @@ def service_worker():
 # ---------- Dashboard ----------
 @app.get("/")
 def dashboard(request: Request, offset: int = 0, s: Session = Depends(session)):
+    if offset > 0:
+        if not s.exec(select(Account)).first():
+            return back("/")
+        return templates.TemplateResponse(request, "forecast.html", {"d": build_forecast(s, today(), offset),
+                                                                     "page": "home", "msg": request.query_params.get("msg", "")})
     d = build_dashboard(s, today(), offset)
+    d["max_offset"] = max_forecast_offset(s, today()) if d["all_accounts"] and d["income"] > 0 else 0
     return templates.TemplateResponse(request, "dashboard.html",
                                       {"d": d, "page": "home", "warn": rate_warning(s),
                                        "setup": None if d["all_accounts"] else setup_steps(s)})
@@ -2817,7 +2823,8 @@ def settings_page(request: Request, tab: str = "", s: Session = Depends(session)
         ctx.update(payday_day=get_setting(s, "payday_day"), payday_adjust=get_setting(s, "payday_adjust"),
                    buffer=get_setting(s, "buffer"), sync_hour=get_setting(s, "sync_hour"),
                    period=period_of(s, today()), pay_frequency=get_cycle(s).frequency,
-                   pay_anchor=get_setting(s, "pay_anchor"))
+                   pay_anchor=get_setting(s, "pay_anchor"), pay_changes=pay_changes(s),
+                   usual_pay=usual_pay(s, today()))
     elif tab == "accounts":
         accounts = s.exec(select(Account).order_by(Account.in_budget.desc(), Account.name)).all()
         ctx.update(accounts=accounts, balances={a.id: account_balance(s, a) for a in accounts},
@@ -2897,6 +2904,45 @@ def save_settings(payday_day: int = Form(15), payday_adjust: str = Form(...), pa
     set_setting(s, "sync_hour", str(hour))
     schedule_sync(current_profile_id(), hour)
     return _settings("pay", msg="saved")
+
+
+@app.post("/forecast/pay")
+def save_forecast_pay(start: str = Form(...), amount: str = Form(""), offset: int = Form(1), s: Session = Depends(session)):
+    """Set (or, left blank, clear) what one future pay brings in: a bonus, a short pay."""
+    try:
+        when = date.fromisoformat(start)
+    except ValueError:
+        return back(f"/?offset={max(offset, 1)}")
+    first, _ = period_of(s, today(), offset=1)
+    over = {k: v for k, v in pay_overrides(s).items() if k >= first and k != when}  # old pays drop off
+    value = _num(amount)
+    if value is not None and when >= first:
+        over[when] = round(value, 2)
+    set_setting(s, "pay_overrides", json.dumps({k.isoformat(): v for k, v in sorted(over.items())}))
+    return back(f"/?offset={max(offset, 1)}&msg={'pay' if value is not None else 'pay-reset'}")
+
+
+@app.post("/settings/pay-change")
+def add_pay_change(start: str = Form(...), amount: str = Form(...), s: Session = Depends(session)):
+    """A new usual pay from a date: a pay rise, fewer hours. Forecast pays from that date use it."""
+    value = _num(amount)
+    try:
+        when = date.fromisoformat(start)
+    except ValueError:
+        return _settings("pay", msg="change-bad")
+    if value is None:
+        return _settings("pay", msg="change-bad")
+    rows = [c for c in pay_changes(s) if c["from"] != when][-19:] + [{"from": when, "amount": round(value, 2)}]
+    set_setting(s, "pay_changes", json.dumps([{"from": c["from"].isoformat(), "amount": c["amount"]}
+                                              for c in sorted(rows, key=lambda c: c["from"])]))
+    return _settings("pay", msg="change")
+
+
+@app.post("/settings/pay-change/remove")
+def remove_pay_change(start: str = Form(...), s: Session = Depends(session)):
+    rows = [c for c in pay_changes(s) if c["from"].isoformat() != start]
+    set_setting(s, "pay_changes", json.dumps([{"from": c["from"].isoformat(), "amount": c["amount"]} for c in rows]))
+    return _settings("pay", msg="change-gone")
 
 
 ACCOUNT_GROUPS = (("Everyday", ("CHECKING",)), ("Credit cards", ("CREDITCARD",)),

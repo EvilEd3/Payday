@@ -3,13 +3,14 @@
 {% macro chev(dir) %}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ 'M10 3L5 8l5 5' if dir == 'left' else 'M6 3l5 5-5 5' }}"/></svg>{% endmacro %}
 
 {# Pay-period switcher. qs = extra query string that must survive, starting with & #}
-{% macro period_nav(path, offset, start, end, qs='') %}
+{# max_offset: how many pays ahead you can step (the Overview's forecasts); 0 everywhere else. #}
+{% macro period_nav(path, offset, start, end, qs='', max_offset=0) %}
 <nav class="period" aria-label="Pay period">
   <a href="{{ path }}?offset={{ offset - 1 }}{{ qs }}" aria-label="Previous pay period" title="Previous pay period">{{ chev('left') }}</a>
   <span class="label">{{ start|short }} – {{ end|daybefore|short }}</span>
-  <a href="{{ path }}?offset={{ offset + 1 }}{{ qs }}" aria-label="Next pay period" title="Next pay period"
-     {% if offset >= 0 %}aria-disabled="true" tabindex="-1"{% endif %}>{{ chev('right') }}</a>
-  {% if offset < 0 %}<a class="now" href="{{ path }}{{ ('?' ~ qs[1:]) if qs else '' }}">Now</a>{% endif %}
+  <a href="{{ path }}?offset={{ offset + 1 }}{{ qs }}" aria-label="{{ 'Forecast the next pay' if offset >= 0 else 'Next pay period' }}" title="{{ 'Forecast the next pay' if offset >= 0 else 'Next pay period' }}"
+     {% if offset >= max_offset %}aria-disabled="true" tabindex="-1"{% endif %}>{{ chev('right') }}</a>
+  {% if offset != 0 %}<a class="now" href="{{ path }}{{ ('?' ~ qs[1:]) if qs else '' }}">Now</a>{% endif %}
 </nav>
 {% endmacro %}
 

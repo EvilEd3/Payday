@@ -59,6 +59,9 @@ THEMES = {
     },
 }
 DEFAULT = "bush"
+# Forecast pays (still to come) get their own colour, well away from each scheme's accent: (light, dark).
+AHEAD = {"bush": ("#2F4F73", "#8FB0DA"), "harbour": ("#5B3F73", "#C3A6DE"), "tussock": ("#2F4F73", "#8FB0DA"),
+         "ironsand": ("#34466F", "#9DB0E4"), "twilight": ("#1F5E6E", "#7CC6D4")}
 MODES = {"auto": "Match this device", "light": "Light", "dark": "Dark"}
 
 
@@ -68,13 +71,16 @@ def _mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(x * t + y * (1 - t)):02X}" for x, y in zip(pa, pb))
 
 
-def _block(tokens: dict, shared: dict, dark: bool) -> str:
+def _block(tokens: dict, shared: dict, dark: bool, ahead: str = AHEAD[DEFAULT][0]) -> str:
     shadow = ("0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .45)" if dark
               else "0 1px 2px rgb(20 33 29 / .05), 0 10px 30px rgb(20 33 29 / .09)")
     props = {**shared, **tokens}
     # The Overview's pay card: the accent itself in light mode, a deep tint of it in dark mode
     props["hero"] = _mix(tokens["bush"], tokens["surface"], .20) if dark else tokens["bush"]
     props["on-hero"] = tokens["ink"] if dark else tokens["on-bush"]
+    props["ahead"] = ahead  # a forecast's accent, its card and its tint
+    props["ahead-hero"] = _mix(ahead, tokens["surface"], .20) if dark else ahead
+    props["ahead-soft"] = _mix(ahead, tokens["surface"], .18 if dark else .12)
     body = " ".join(f"--{k}: {v};" for k, v in props.items())
     return f"{body} --shadow: {shadow}; color-scheme: {'dark' if dark else 'light'};"
 
@@ -84,9 +90,9 @@ def stylesheet() -> str:
     out = ["/* Generated from app/themes.py. */"]
     for key, t in THEMES.items():
         light = f":root[data-theme={key}]" + (", :root:not([data-theme])" if key == DEFAULT else "")
-        out.append(f"{light} {{ {_block(t['light'], SHARED_LIGHT, False)} }}")
+        out.append(f"{light} {{ {_block(t['light'], SHARED_LIGHT, False, AHEAD[key][0])} }}")
     for key, t in THEMES.items():
-        dark = _block(t["dark"], SHARED_DARK, True)
+        dark = _block(t["dark"], SHARED_DARK, True, AHEAD[key][1])
         auto = f":root[data-theme={key}]:not([data-mode=light]):not([data-mode=dark])"
         if key == DEFAULT:
             auto += ", :root:not([data-theme])"
