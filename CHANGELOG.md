@@ -6,10 +6,16 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.8.1
+
 - **Accounts in the menu**: a new Accounts page, under Wealth in the sidebar and in More on a phone, lists every
   account grouped as everyday, credit cards, savings, investments and KiwiSaver, and loans, with each group's total,
   what counts towards your budget, and any account whose bank data is behind. Click an account to open its own page,
   whose back link now returns to Accounts. The Overview's Accounts card links to it too.
+- **Card headings open their pages**: click a card's heading to open the page it sums up. On the Overview, Bills to
+  come opens Bills, Events coming up opens Events, Goals opens Goals, Accounts opens the Accounts page, and This pay, worked
+  out and Where it’s gone open Summary. On Summary, Top payees opens Payees and Bills and subscriptions opens Bills;
+  the Calendar's and an account's bill cards open Bills too. A small arrow beside the heading firms up on hover.
 
 ## 1.8.0
 
