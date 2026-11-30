@@ -1200,7 +1200,12 @@ body.viewer .ck li { grid-template-columns: 1.35rem minmax(0, 1fr) auto; }
 .pb-ev { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--flax) 55%, var(--on-hero)) 0 3px, color-mix(in srgb, var(--flax) 55%, transparent) 3px 6px); }
 .paykey dt i.pb-ev { background: color-mix(in srgb, var(--flax) 55%, var(--on-hero)); }
 .paykey.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 560px) { .paykey.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* goals set aside each pay, like a bill: shown so the pay card's figures add up to the pay */
+.pb-goal { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--trend) 60%, var(--on-hero)) 0 3px, color-mix(in srgb, var(--trend) 60%, transparent) 3px 6px); }
+.paykey dt i.pb-goal { background: color-mix(in srgb, var(--trend) 60%, var(--on-hero)); }
+.paykey.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 860px) { .paykey.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .paykey.six, .paykey.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .twocol-ev { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .twocol-ev { grid-template-columns: 1fr; } }
 .txhead { display: flex; justify-content: space-between; gap: .5rem 1rem; align-items: center; padding: .9rem 1rem; border-radius: 14px; background: var(--sunk); margin-bottom: 1rem; flex-wrap: wrap; }

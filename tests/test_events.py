@@ -34,7 +34,7 @@ def test_even_share_until_the_date(session):
     assert round(d["events_total"], 2) == 450
     assert d["day_to_day"] == 200
     assert round(d["budget"], 2) == 5000 - 450
-    assert round(d["budget_left"], 2) == 5000 - 450 - 200
+    assert round(d["plan_left"], 2) == 5000 - 450 - 200
 
 
 def test_all_at_once(session):
@@ -53,7 +53,7 @@ def test_part_of_a_purchase_comes_out_of_the_set_aside(session):
     assert round(d["day_to_day"], 2) == round(50 + 150 - 74.99, 2)  # only the rest of the receipt is day to day
     assert round(d["events_total"], 2) == 450  # spending within the share doesn't move it
     # the event's part was already set aside, so it no longer counts against the day amount a second time
-    assert round(d["budget_left"], 2) == round(before["budget_left"] + 74.99, 2)
+    assert round(d["plan_left"], 2) == round(before["plan_left"] + 74.99, 2)
     st = events.event_status(session, xmas, d["start"], d["payday"], TODAY)
     assert session.get(EventItem, perfume.id).done
     assert round(st["spent"], 2) == 74.99 and st["to_buy"] == 90 and st["bought"] == 1

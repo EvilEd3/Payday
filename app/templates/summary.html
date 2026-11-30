@@ -88,7 +88,7 @@
         <tr><td>÷ Days until payday, including today</td><td class="num">{{ dash.days_left }}</td></tr>
         <tr class="total"><td>A day, by your bank balance</td><td class="num {{ 'pos' if dash.per_day >= 0 else 'neg' }}">{{ dash.per_day|money }}</td></tr>
       </tbody></table>
-      {% if dash.income > 0 %}{% set gap = dash.free - dash.budget_left %}
+      {% if dash.income > 0 %}{% set gap = dash.free - dash.plan_left %}
       <p class="muted small" style="margin:.75rem 0 0">
         {% if gap|abs < 1 %}This matches your pay-period budget.
         {% elif gap > 0 %}Your bank holds {{ gap|money }} more than this pay’s budget leaves, usually money left over from earlier pays.
