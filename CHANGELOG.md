@@ -6,6 +6,8 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.9.1
+
 - **Flat day rate by default, with a choice in Settings**: the Overview's day rate is the same every day again, with
   this week's amount still beside it. To give weekends more, pick a day rate in Settings, Pay cycle, **Day rate**:
   Flat (the default), weekends weighted from your own spending, or weekends at 1.25 or 1.5 times a weekday. Each choice
