@@ -143,7 +143,7 @@
   {# ---------- bills ---------- #}
   <section class="block" id="bills">
     {% set cal = '/calendar' ~ ('?offset=' ~ d.offset if d.is_past else '') %}
-    <header><h2>{{ 'Bills missed' if d.is_past else 'Bills to come' }}</h2><span class="small"><a href="{{ cal }}">Calendar</a> · <a href="/bills">All bills</a></span></header>
+    <header><h2><a class="hlink" href="/bills">{{ 'Bills missed' if d.is_past else 'Bills to come' }}</a></h2><span class="small"><a href="{{ cal }}">Calendar</a> · <a href="/bills">All bills</a></span></header>
     {% if not d.upcoming and not d.paid %}
     <p class="muted empty-note">No bills due{% if not d.is_past %}. <a href="/bills">Add your recurring bills</a> to see what’s still to come{% endif %}.</p>
     {% else %}
@@ -175,7 +175,7 @@
   {# ---------- events ---------- #}
   {% if d.events and not d.is_past %}
   <section class="block" id="events">
-    <header><h2>Events coming up</h2><a class="small" href="/events">All events</a></header>
+    <header><h2><a class="hlink" href="/events">Events coming up</a></h2><a class="small" href="/events">All events</a></header>
     {% set used = d.events_now|sum(attribute='spent_in') %}
     <dl class="billsums">
       <div class="due"><dt>Set aside this {{ 'month' if d.calendar else 'pay' }}</dt><dd>{{ d.events_total|money }}</dd></div>
@@ -196,7 +196,7 @@
 
   {# ---------- this pay, worked out ---------- #}
   <section class="block" id="budget">
-    <header><h2>{{ 'This month' if d.calendar else 'This pay' }}, worked out</h2></header>
+    <header><h2><a class="hlink" href="/summary{{ '?offset=' ~ d.offset if d.is_past else '' }}">{{ 'This month' if d.calendar else 'This pay' }}, worked out</a></h2></header>
     {% if d.income > 0 or d.is_past %}
     <table class="ledger nosort nosearch">
       <tbody>
@@ -229,7 +229,7 @@
   {% set open_goals = d.goals|rejectattr('done')|list %}
   {% if open_goals %}
   <section class="block" id="goals">
-    <header><h2>Goals</h2><a class="small" href="/goals">All goals</a></header>
+    <header><h2><a class="hlink" href="/goals">Goals</a></h2><a class="small" href="/goals">All goals</a></header>
     <ul class="ov-goals">
       {% for st in open_goals[:4] %}
       <li><a href="/goals#g-{{ st.goal.id }}">
@@ -245,7 +245,7 @@
   {# ---------- accounts ---------- #}
   {% if not d.is_past %}
   <section class="block" id="accounts">
-    <header><h2>Accounts</h2><span class="small"><a href="/networth">Net worth</a><span class="admin-only"> · <a href="/settings?tab=accounts">Choose what counts</a></span></span></header>
+    <header><h2><a class="hlink" href="/accounts">Accounts</a></h2><span class="small"><a href="/accounts">All accounts</a> · <a href="/networth">Net worth</a><span class="admin-only"> · <a href="/settings?tab=accounts">Choose what counts</a></span></span></header>
     <ul class="accrows">
       {% for a in d.all_accounts %}
       {% set bal = d.balances[a.id] %}
@@ -265,7 +265,7 @@
   {# ---------- categories ---------- #}
   {% if d.categories %}
   <section class="block ov-wide" id="categories">
-    <header><h2>Where it’s gone</h2><span class="muted small">{{ d.cat_total|money }} across {{ d.categories|length }} categor{{ 'ies' if d.categories|length != 1 else 'y' }}</span></header>
+    <header><h2><a class="hlink" href="/summary{{ '?offset=' ~ d.offset if d.is_past else '' }}">Where it’s gone</a></h2><span class="muted small">{{ d.cat_total|money }} across {{ d.categories|length }} categor{{ 'ies' if d.categories|length != 1 else 'y' }}</span></header>
     <ul class="catrows">
       {% for cid, name, amt in d.categories %}
       {% set lim = d.limits.get(cid) %}

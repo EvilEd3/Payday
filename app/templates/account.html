@@ -3,7 +3,7 @@
 {% block title %}{{ acc.name }} · Payday{% endblock %}
 {% block content %}
 {% set owed = acc.type in ('CREDITCARD', 'LOAN') %}
-<p class="small">{% if came_from == 'networth' %}<a href="/networth">Net worth</a>{% else %}<a href="/#accounts">Overview</a>{% endif %}</p>
+<p class="small">{% if came_from == 'networth' %}<a href="/networth">Net worth</a>{% else %}<a href="/accounts">Accounts</a>{% endif %}</p>
 <div class="pagehead">
   <div>
     <h1>{{ acc.name }}</h1>
@@ -25,7 +25,7 @@
 
 <div class="grid2 acc-about">
   <section class="block" id="bills">
-    <header><h2>Bills from this account</h2><span class="small"><a href="/calendar">Calendar</a> · <a href="/bills">All bills</a></span></header>
+    <header><h2><a class="hlink" href="/bills">Bills from this account</a></h2><span class="small"><a href="/calendar">Calendar</a> · <a href="/bills">All bills</a></span></header>
     {% if bills.rows %}
     {% if bills.to_come or bills.paid %}<p class="small {{ 'neg' if bills.after is defined and bills.after < -0.005 else 'muted' }}" style="margin:0 0 .6rem">
       {% if bills.to_come %}{{ bills.owed|money }} still to come out before {{ bills.end|daybefore|nice }}{% if bills.after is defined %}, leaving {{ bills.after|money }} before day-to-day spending{% endif %}.

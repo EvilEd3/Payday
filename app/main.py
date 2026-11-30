@@ -2899,6 +2899,31 @@ def save_settings(payday_day: int = Form(15), payday_adjust: str = Form(...), pa
     return _settings("pay", msg="saved")
 
 
+ACCOUNT_GROUPS = (("Everyday", ("CHECKING",)), ("Credit cards", ("CREDITCARD",)),
+                  ("Savings", ("SAVINGS", "TERMDEPOSIT")), ("Investments and KiwiSaver", ("INVESTMENT", "KIWISAVER")),
+                  ("Loans", ("LOAN",)))
+
+
+@app.get("/accounts")
+def accounts_page(request: Request, s: Session = Depends(session)):
+    """Every account, grouped by kind, each opening its own page."""
+    d = build_dashboard(s, today())
+    accounts = sorted(d["all_accounts"], key=lambda a: a.name.lower())
+    groups, placed = [], set()
+    for name, types in ACCOUNT_GROUPS:
+        rows = [a for a in accounts if a.type in types]
+        placed |= {a.id for a in rows}
+        if rows:
+            groups.append({"name": name, "rows": rows, "total": sum(d["balances"][a.id] for a in rows)})
+    other = [a for a in accounts if a.id not in placed]
+    if other:
+        groups.append({"name": "Other", "rows": other, "total": sum(d["balances"][a.id] for a in other)})
+    return templates.TemplateResponse(request, "accounts.html", {
+        "groups": groups, "balances": d["balances"], "forecast": d["forecast"], "counted": d["balance"],
+        "net": sum(d["balances"].values()), "count": len(accounts), "page": "accounts",
+        "data": bank_data(accounts), "last_sync": get_setting(s, "last_sync")})
+
+
 @app.get("/accounts/{acc_id}")
 def account_page(request: Request, acc_id: str, offset: int = 0, all: int = 0, chart: str = "1y",
                  came_from: str = Query("", alias="from"), s: Session = Depends(session)):
@@ -2956,7 +2981,7 @@ def account_page(request: Request, acc_id: str, offset: int = 0, all: int = 0, c
         "start": start, "end": end, "offset": offset, "all": bool(all),
         "bills": _account_bills(s, acc), "came_from": "networth" if came_from == "networth" else "",
         "last_sync": get_setting(s, "last_sync"), "counts_msg": request.query_params.get("counts", ""),
-        "page": "networth" if came_from == "networth" else "home"})
+        "page": "networth" if came_from == "networth" else "accounts"})
 
 
 def _account_bills(s: Session, acc: Account) -> dict:

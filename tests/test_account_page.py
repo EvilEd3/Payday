@@ -97,3 +97,26 @@ def test_net_worth_and_overview_link_each_account_to_its_page(client):
         _clean(pid)
     assert 'href="/accounts/ap-nw?from=networth"' in nw
     assert 'href="/accounts/ap-nw"' in home
+
+
+def test_accounts_page_lists_every_account_by_kind(client):
+    user, pid = _setup(client, "accpage4")
+    with Session(engine_for(pid)) as s:
+        s.add(Account(id="ap-l-every", name="AP Everyday", type="CHECKING", balance_current=300, balance_available=300))
+        s.add(Account(id="ap-l-card", name="AP Visa", type="CREDITCARD", balance_current=-120, in_budget=False))
+        s.add(Account(id="ap-l-ks", name="AP KiwiSaver", type="KIWISAVER", balance_current=9000, in_budget=False,
+                      count_spending=False))
+        s.commit()
+    _signed_in(client, user)
+    try:
+        html = client.get("/accounts").text
+        detail = client.get("/accounts/ap-l-card").text
+    finally:
+        _clean(pid)
+    assert 'href="/accounts" aria-current="page"' in html  # in the menu, and the current page
+    for name, href in (("AP Everyday", "ap-l-every"), ("AP Visa", "ap-l-card"), ("AP KiwiSaver", "ap-l-ks")):
+        assert f'href="/accounts/{href}">{name}' in html
+    assert html.index("Everyday") < html.index("Credit cards") < html.index("Investments and KiwiSaver")
+    assert "Spending left out of the budget" in html and "Balance not counted" in html
+    assert '<a href="/accounts">Accounts</a></p>' in detail  # an account's page leads back to the list
+    assert 'href="/accounts" aria-current="page"' in detail

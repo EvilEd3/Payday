@@ -368,6 +368,14 @@ th.sortable[aria-sort] { color: var(--ink); font-weight: 700; }
 .block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 1.05rem 1.2rem 1.15rem; min-width: 0; }
 .block > header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .75rem; }
 .block > header a { color: var(--muted); }
+/* A card heading that opens its own page: looks like a heading, with a small chevron that firms up on hover. */
+h2 a.hlink, .block > header h2 a.hlink { color: inherit; display: inline-flex; align-items: baseline; gap: .3em; border-radius: 6px; }
+a.hlink::after { content: ""; width: .42em; height: .42em; flex: none; align-self: center; margin-top: .05em;
+  border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .3; transition: opacity .15s, transform .15s; }
+a.hlink:not(:hover):not(:focus-visible) { text-decoration: none; }
+a.hlink:hover, a.hlink:focus-visible { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-decoration-thickness: 2px; text-underline-offset: .22em; }
+a.hlink:hover::after, a.hlink:focus-visible::after { opacity: .85; transform: translateX(2px) rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { a.hlink::after { transition: none; } }
 .block .foot { margin: .75rem 0 0; }
 .block .foot.split { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .ov-col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
@@ -1245,3 +1253,8 @@ dl.acc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .acc-jump { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .9rem; }
 .acc-jump a { color: var(--muted); }
 .acc-about .block, #transactions, #balance-history { scroll-margin-top: 4.5rem; }
+.accl { padding-top: .7rem; padding-bottom: .7rem; }
+.accl .accrows li { padding: .65rem 0; }
+.accl .accrows li:first-child { padding-top: 0; }
+.accl .accrows li:last-child { padding-bottom: 0; }
+.kpi .u { text-decoration: underline; text-underline-offset: 2px; }
