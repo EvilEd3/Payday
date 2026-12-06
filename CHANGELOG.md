@@ -6,6 +6,8 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.10.0
+
 - **New bills start on their date**: when you add a bill, choose **It’s a new bill, starting on this date** and
   nothing is expected before that date, so the Overview, the calendar and the bill's page stop showing earlier weeks
   or months as missed. Choose **It’s been running a while** and Payday treats the date as any one due date and finds
