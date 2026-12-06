@@ -78,6 +78,8 @@ def _block(tokens: dict, shared: dict, dark: bool, ahead: str = AHEAD[DEFAULT][0
     # The Overview's pay card: the accent itself in light mode, a deep tint of it in dark mode
     props["hero"] = _mix(tokens["bush"], tokens["surface"], .20) if dark else tokens["bush"]
     props["on-hero"] = tokens["ink"] if dark else tokens["on-bush"]
+    # the pay card when the day rate has gone below zero: red, deep in dark mode like the usual card
+    props["over-hero"] = _mix("#B3261E", tokens["surface"], .70) if dark else tokens["rata"]
     props["ahead"] = ahead  # a forecast's accent, its card and its tint
     props["ahead-hero"] = _mix(ahead, tokens["surface"], .20) if dark else ahead
     props["ahead-soft"] = _mix(ahead, tokens["surface"], .18 if dark else .12)

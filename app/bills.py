@@ -82,7 +82,9 @@ def nth_due(bill: Bill, n: int) -> date:
 
 
 def occurrences(bill: Bill, start: date, end: date) -> list[date]:
-    """Due dates in [start, end)."""
+    """Due dates in [start, end). A new bill has none before the day it starts."""
+    if bill.starts_on and start < bill.starts_on:
+        start = bill.starts_on
     if bill.frequency not in APPROX_DAYS or end <= start:
         return []
     n = (start - bill.anchor_date).days // APPROX_DAYS[bill.frequency]
@@ -156,7 +158,7 @@ def suggest_bill(session: Session, txn: Transaction) -> dict:
                      else "quarterly" if gap <= 120 else "yearly")
     return {"name": nice_case(pattern), "amount": f"{-txn.amount:.2f}", "frequency": frequency,
             "anchor_date": txn.date.isoformat(), "match_pattern": pattern,
-            "category_id": txn.category_id, "seen": len(history)}
+            "category_id": txn.category_id, "seen": len(history), "history": "past"}
 
 
 def nearest_unpaid_due(session: Session, bill: Bill, txn: Transaction) -> date:

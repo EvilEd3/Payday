@@ -65,7 +65,9 @@
 {% else %}
 {# ---------- the pay card: what's left of this pay, per day ---------- #}
 {% set base = [d.income, d.bills_total + d.goals_total + d.events_total + d.day_to_day + [d.budget_left, 0]|max]|max %}
-<section class="paycard" aria-labelledby="headline">
+{# below zero a day: the card turns red and says so, so it can't be missed #}
+{% set neg = not d.is_past and ((d.income > 0 and d.budget_per_day < 0) or (d.income <= 0 and d.per_day < 0)) %}
+<section class="paycard{{ ' over' if neg }}" aria-labelledby="headline">
   <div class="pc-top">
     {{ period_nav('/', d.offset, d.start, d.payday, max_offset=d.max_offset) }}
     {% if not d.is_past %}
@@ -94,7 +96,8 @@
     <p class="pc-note">No income was recorded in this pay period. It may be from before your first sync.</p>
     {% endif %}
   {% elif d.income <= 0 %}
-    <h1 id="headline" class="pc-figure">{{ d.per_day|money }}</h1>
+    {% if neg %}<p class="pc-alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>Day rate below zero: {{ d.per_day|money }} a day</p>{% endif %}
+    <h1 id="headline" class="pc-figure{{ ' over' if neg }}">{{ d.per_day|money }}</h1>
     <p class="pc-say">a day {{ until }}</p>
     <p class="pc-note">No pay has landed this period yet, so this comes from your balances: {{ d.free|money }} free after {{ d.to_come|money }} of bills to come.</p>
   {% elif d.budget_per_day >= 0 %}
@@ -114,9 +117,11 @@
       {% if d.stretch_amount is not none %}{{ d.stretch_start|nice }} to {{ d.stretch_end|nice }} then has {{ d.stretch_amount|money }} {{ 'until the 1st' if d.calendar else 'until payday, ' ~ d.payday|long }}.{% elif weighted and not d.calendar %}Payday is {{ d.payday|long }}.{% endif %}
       {% if d.pace >= 0 %}You’re {{ d.pace|money }} under pace.{% else %}You’re {{ (-d.pace)|money }} over pace.{% endif %}</p>
   {% else %}
+    <p class="pc-alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>Day rate below zero: {{ d.budget_per_day|money }} a day</p>
     <h1 id="headline" class="pc-figure over">{{ (-d.budget_left)|money }}</h1>
     <p class="pc-say">over {{ pay }}’s budget</p>
-    <p class="pc-note">Your counted accounts hold less than the {{ d.to_come|money }} of bills still to come. Payday is {{ d.payday|long }}.</p>
+    <p class="pc-note">Your counted accounts hold less than the {{ d.to_come|money }} of bills still to come, so there’s nothing to spend day to day.
+      Move money in, or push back a bill, to get back above zero. Payday is {{ d.payday|long }}.</p>
   {% endif %}
 
   {% if d.income > 0 %}

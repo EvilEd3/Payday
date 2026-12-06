@@ -6,6 +6,16 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.10.0
+
+- **New bills start on their date**: when you add a bill, choose **It’s a new bill, starting on this date** and
+  nothing is expected before that date, so the Overview, the calendar and the bill's page stop showing earlier weeks
+  or months as missed. Choose **It’s been running a while** and Payday treats the date as any one due date and finds
+  the bill's past payments, as before. A bill you already have can be switched on its page, under Edit bill.
+- **The Overview goes red below zero a day**: when the bills still to come are more than your counted accounts hold,
+  the pay card turns red and says the day rate is below zero, with what it comes to a day. A forecast pay that comes
+  up short turns red too, and so does its chip under the card.
+
 ## 1.9.1
 
 - **Flat day rate by default, with a choice in Settings**: the Overview's day rate is the same every day again, with

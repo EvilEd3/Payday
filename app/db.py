@@ -212,6 +212,7 @@ class Bill(SQLModel, table=True):
     category_id: Optional[int] = Field(default=None, foreign_key="category.id")
     active: bool = True
     account_id: Optional[str] = None  # the account it comes out of; None = worked out from its past payments
+    starts_on: Optional[Date] = None  # a new bill: nothing is due before this. None = it's been running all along
 
 
 class Transaction(SQLModel, table=True):
@@ -523,7 +524,7 @@ NEW_COLUMNS = {  # added to profile databases after the first release
                 ("nickname", "VARCHAR NOT NULL DEFAULT ''"), ("meta", "VARCHAR NOT NULL DEFAULT ''"),
                 ("bank_status", "VARCHAR NOT NULL DEFAULT ''"), ("refreshed_txns", "VARCHAR NOT NULL DEFAULT ''"),
                 ("refreshed_balance", "VARCHAR NOT NULL DEFAULT ''")],
-    "bill": [("account_id", "VARCHAR")],
+    "bill": [("account_id", "VARCHAR"), ("starts_on", "DATE")],
     "loan": [("kind", "VARCHAR NOT NULL DEFAULT 'home'"), ("frequency", "VARCHAR NOT NULL DEFAULT 'monthly'"),
              ("repay_date", "DATE"), ("repayment", "FLOAT"), ("term_months", "INTEGER"),
              ("early_fee", "FLOAT NOT NULL DEFAULT 0"), ("count_asset", "BOOLEAN NOT NULL DEFAULT 1"),
