@@ -7,7 +7,7 @@
 {% if msg == 'pay' %}<p class="flash" role="status">Saved. This {{ pay }} now uses {{ d.income|money }}.</p>
 {% elif msg == 'pay-reset' %}<p class="flash" role="status">This {{ pay }} is back to {{ 'your pay change' if d.change else 'your usual ' ~ pay }}.</p>{% endif %}
 
-<section class="paycard ahead" aria-labelledby="headline">
+<section class="paycard ahead{{ ' over' if d.spending < 0 }}" aria-labelledby="headline">
   <div class="pc-top">
     {{ period_nav('/', d.offset, d.start, d.payday, max_offset=d.max_offset) }}
     <div class="pc-right">
@@ -58,7 +58,7 @@
   <nav class="fc-strip" aria-label="{{ Pay }}s ahead">
     <a class="now" href="/">Now</a>
     {% for p in d.strip %}
-    <a href="/?offset={{ p.offset }}" class="{{ 'on' if p.offset == d.offset }} {{ 'low' if p.offset == d.low_offset }}"{% if p.offset == d.offset %} aria-current="page"{% endif %}{% if p.offset == d.low_offset %} title="The tightest of these"{% endif %}>{{ p.start|short }} · {{ p.weekday_rate|money }}</a>
+    <a href="/?offset={{ p.offset }}" class="{{ 'on' if p.offset == d.offset }} {{ 'low' if p.offset == d.low_offset }} {{ 'short' if p.spending < 0 }}"{% if p.offset == d.offset %} aria-current="page"{% endif %}{% if p.offset == d.low_offset %} title="The tightest of these"{% endif %}>{{ p.start|short }} · {{ (p.per_day if p.spending < 0 else p.weekday_rate)|money }}</a>
     {% endfor %}
   </nav>
 </section>

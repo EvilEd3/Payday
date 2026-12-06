@@ -334,6 +334,10 @@ th.sortable[aria-sort] { color: var(--ink); font-weight: 700; }
 .paycard .period a.now { color: var(--on-hero); background: color-mix(in srgb, var(--on-hero) 16%, transparent); }
 .pc-days { font-size: .875rem; font-weight: 600; opacity: .85; }
 .pc-figure { font-size: clamp(3.25rem, 15vw, 6.25rem); font-weight: 800; letter-spacing: -0.055em; line-height: .92; margin: 0; }
+.paycard.over, .paycard.ahead.over { background: var(--over-hero); }
+.pc-alert { display: inline-flex; align-items: center; gap: .45rem; font-size: .8125rem; font-weight: 700; letter-spacing: .01em;
+  padding: .3rem .75rem; border-radius: 99px; margin: 0 0 .8rem; background: color-mix(in srgb, var(--on-hero) 18%, transparent); }
+.pc-alert svg { width: 1rem; height: 1rem; flex: none; }
 .pc-figure.over { text-decoration: underline wavy color-mix(in srgb, var(--on-hero) 45%, transparent) 3px; text-underline-offset: .12em; }
 .pc-say { font-size: clamp(1.0625rem, 2.6vw, 1.375rem); font-weight: 600; letter-spacing: -0.015em; margin: .55rem 0 .35rem; }
 .pc-note { max-width: 40rem; margin: 0; opacity: .82; font-size: .9375rem; }
@@ -810,6 +814,9 @@ button.icon.eye { width: 2.25rem; min-height: 2.25rem; border-radius: 50%; }
 button.icon.eye svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 button.icon.eye[aria-pressed=true] { color: var(--bush); background: var(--bush-soft); }
 /* add a bill: a wider grid that fills the row */
+.billstart { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .5rem; }
+.billstart legend { font-size: .8125rem; color: var(--muted); margin-bottom: .4rem; padding: 0; }
+.billstart .ro-body { display: grid; gap: .15rem; }
 .billform { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
 @media (min-width: 900px) { .billform { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
@@ -1276,6 +1283,8 @@ dl.acc-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .fc-strip a.now { background: var(--hero); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-hero) 25%, transparent); }
 .fc-strip a.on { background: var(--on-hero); color: var(--ahead-hero); }
 .fc-strip a.low { box-shadow: inset 0 0 0 1.5px var(--flax); }
+.fc-strip a.short:not(.on) { background: var(--over-hero); }
+.paycard.over .fc-strip a.on { color: var(--over-hero); }
 @media (max-width: 600px) { .fc-strip { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * clamp(1.15rem, 4vw, 2.25rem)); padding-bottom: .2rem; } }
 details.paychange { margin-top: .9rem; border-top: 1px solid var(--line); padding-top: .75rem; }
 details.paychange summary { cursor: pointer; font-weight: 600; font-size: .875rem; color: var(--ahead); }

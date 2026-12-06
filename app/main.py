@@ -1887,11 +1887,12 @@ def _pay_accounts(s: Session) -> list[Account]:
 def add_bill(name: str = Form(...), amount: float = Form(...), frequency: str = Form(...),
              anchor_date: date = Form(...), match_pattern: str = Form(...),
              tolerance_pct: float = Form(10), window_days: int = Form(4),
-             category_id: str = Form(""), account_id: str = Form(""), s: Session = Depends(session)):
+             category_id: str = Form(""), account_id: str = Form(""), history: str = Form("past"),
+             s: Session = Depends(session)):
     values = _bill_values(name, amount, frequency, match_pattern, tolerance_pct, window_days, category_id, s, account_id)
     if not values:
         return back("/bills?bill=bad#add")
-    bill = Bill(anchor_date=anchor_date, **values)
+    bill = Bill(anchor_date=anchor_date, starts_on=anchor_date if history == "new" else None, **values)
     s.add(bill)
     s.flush()
     activity.record(s, "change", f"Bill added: {bill.name}", _bill_lines(s, bill), amount=-bill.amount,
@@ -1903,7 +1904,9 @@ def add_bill(name: str = Form(...), amount: float = Form(...), frequency: str = 
 
 def _bill_lines(s: Session, bill: Bill) -> list[str]:
     cat = s.get(Category, bill.category_id) if bill.category_id else None
-    return [f"{activity.money(bill.amount)} {bill.frequency}, from {bill.anchor_date.strftime('%-d %b %Y')}",
+    when = (f"starting {bill.starts_on.strftime('%-d %b %Y')} (a new bill)" if bill.starts_on
+            else f"from {bill.anchor_date.strftime('%-d %b %Y')}")
+    return [f"{activity.money(bill.amount)} {bill.frequency}, {when}",
             f"Matches statement text: {bill.match_pattern}", f"Category: {cat.name if cat else 'Bills'}",
             "Active" if bill.active else "Paused"]
 
@@ -1937,7 +1940,7 @@ def edit_bill(bill_id: int, name: str = Form(...), amount: float = Form(...),
               frequency: str = Form(...), anchor_date: date = Form(...),
               match_pattern: str = Form(...), tolerance_pct: float = Form(10),
               window_days: int = Form(4), category_id: str = Form(""), active: bool = Form(False),
-              account_id: str = Form(""), s: Session = Depends(session)):
+              account_id: str = Form(""), history: str = Form(""), s: Session = Depends(session)):
     bill = s.get(Bill, bill_id)
     values = _bill_values(name, amount, frequency, match_pattern, tolerance_pct, window_days, category_id, s, account_id)
     if not bill:
@@ -1947,6 +1950,8 @@ def edit_bill(bill_id: int, name: str = Form(...), amount: float = Form(...),
     for field, value in values.items():
         setattr(bill, field, value)
     bill.anchor_date, bill.active = anchor_date, active
+    if history in ("new", "past"):  # left out: keep what it was
+        bill.starts_on = anchor_date if history == "new" else None
     s.add(bill)
     activity.record(s, "change", f"Bill changed: {bill.name}", _bill_lines(s, bill), amount=-bill.amount,
                     url=f"/bills/{bill.id}")

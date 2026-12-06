@@ -26,7 +26,17 @@
     <select name="frequency">
       {% for f in ['weekly','fortnightly','monthly','quarterly','yearly'] %}<option value="{{ f }}" {% if f == p.get('frequency', 'monthly') %}selected{% endif %}>{{ f|capitalize }}</option>{% endfor %}
     </select></label>
-  <label>Any one due date <input name="anchor_date" type="date" required value="{{ p.get('anchor_date') or today.isoformat() }}"></label>
+  <label>Due date <input name="anchor_date" type="date" required value="{{ p.get('anchor_date') or today.isoformat() }}"></label>
+  <fieldset class="billstart wide">
+    <legend>Before that date</legend>
+    {% set h = p.get('history', 'new') %}
+    <label class="rateopt"><input type="radio" name="history" value="new" {% if h == 'new' %}checked{% endif %}>
+      <span class="ro-body"><span class="ro-name">It’s a new bill, starting on this date</span>
+        <span class="ro-why muted small">Nothing is due before it, so no earlier payments are expected or shown as missed.</span></span></label>
+    <label class="rateopt"><input type="radio" name="history" value="past" {% if h == 'past' %}checked{% endif %}>
+      <span class="ro-body"><span class="ro-name">It’s been running a while</span>
+        <span class="ro-why muted small">This is any one of its due dates. Payday finds its past payments and links them to the bill.</span></span></label>
+  </fieldset>
   <label>Text on your statement <input name="match_pattern" required placeholder="MERCURY" value="{{ p.get('match_pattern', '') }}"></label>
   <label>Amount can vary by (%) <input name="tolerance_pct" type="number" step="1" min="0" max="100" value="{{ p.get('tolerance_pct', 10) }}"></label>
   <label>Days early or late <input name="window_days" type="number" min="0" max="31" value="{{ p.get('window_days', 4) }}"></label>
