@@ -48,7 +48,7 @@
     <thead><tr><th>Payee</th><th>How often</th><th class="num">Usually</th><th class="num">Payments</th><th>Next expected</th><th class="admin-only"></th></tr></thead>
     <tbody>
     {% for sg in suggestions %}
-    <tr><td class="lead"><a href="/payees/detail?name={{ sg.name|urlencode }}">{{ sg.name }}</a></td>
+    <tr><td class="lead"><a href="/payees/detail?name={{ sg.name|urlencode }}">{{ sg.label }}</a></td>
         <td data-label="">{{ sg.frequency|capitalize }}</td>
         <td class="num key" data-sort="{{ sg.amount }}">{{ sg.amount|money }}</td>
         <td class="num">{{ sg.count }}</td>

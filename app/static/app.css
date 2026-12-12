@@ -456,6 +456,7 @@ details.more { position: relative; display: inline-block; text-align: left; }
 details.more > summary { list-style: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-control); cursor: pointer; color: var(--muted); }
 details.more > summary::-webkit-details-marker { display: none; }
 details.more > summary:hover, details.more[open] > summary { background: var(--sunk); color: var(--ink); }
+details.more.rename > summary { display: inline-flex; width: auto; height: auto; color: var(--ink); }
 details.more > summary svg { width: 1.2rem; height: 1.2rem; }
 details.more > .pop { position: absolute; right: 0; top: calc(100% + .25rem); z-index: 20; width: 19rem; max-width: calc(100vw - 2rem);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow); padding: .9rem; display: grid; gap: .8rem; white-space: normal; }
@@ -486,6 +487,7 @@ details.more > .pop { position: absolute; right: 0; top: calc(100% + .25rem); z-
   .txns .payee { font-size: .9375rem; }
   .txns td.empty { grid-column: 1 / -1; }
   details.more > .pop { right: 0; width: min(19rem, calc(100vw - 2rem)); }
+  details.more.rename > .pop { left: 0; right: auto; }
   .panel:has(> table.txns) { padding: 0; }
 }
 

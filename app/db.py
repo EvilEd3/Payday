@@ -508,6 +508,13 @@ class Activity(SQLModel, table=True):
     data: str = ""  # extra details as JSON (a notification's recipients, the changes in a re-sort)
 
 
+class PayeeName(SQLModel, table=True):
+    """A nickname you gave a payee, shown in place of the name Payday made from the bank's description.
+    key is that automatic name (see insights.payee_key), so the payee's transactions still group the same way."""
+    key: str = Field(primary_key=True)
+    nickname: str
+
+
 class Setting(SQLModel, table=True):
     key: str = Field(primary_key=True)
     value: str

@@ -9,7 +9,7 @@
 
 <div class="pagehead">
   <div>
-    <h1>{% if search %}Search: “{{ search }}”{% elif tag %}Tagged #{{ tag }}{% elif category %}{{ category.name }}{% elif payee %}{{ payee }}{% elif view_title %}{{ view_title }}{% else %}Transactions{% endif %}</h1>
+    <h1>{% if search %}Search: “{{ search }}”{% elif tag %}Tagged #{{ tag }}{% elif category %}{{ category.name }}{% elif payee %}{{ payee_label }}{% elif view_title %}{{ view_title }}{% else %}Transactions{% endif %}</h1>
     {% if filtered %}<p class="sub">{{ found }} transaction{{ 's' if found != 1 }}, {{ total|money(True) }} in total{% if all_time %}, all time{% elif day %}, {{ day|long }}{% endif %}.
       <a href="/transactions{{ '?offset=' ~ offset if offset and not all_time else '' }}">Show everything</a></p>{% endif %}
   </div>

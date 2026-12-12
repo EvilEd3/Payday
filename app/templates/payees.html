@@ -21,7 +21,7 @@
   <tbody>
   {% for g in groups %}
   <tr>
-    <td class="lead"><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.name }}</a></td>
+    <td class="lead"><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.label }}</a></td>
     <td class="muted" data-label="">{{ g.category }}</td>
     <td class="num">{{ g.count }}</td>
     <td class="num">{{ g.avg|money }}</td>

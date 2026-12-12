@@ -1,13 +1,25 @@
 {% extends "base.html" %}
-{% block title %}{{ d.name }} · Payday{% endblock %}
+{% block title %}{{ d.label }} · Payday{% endblock %}
 {% block content %}
 <p class="small"><a href="/payees">All payees</a></p>
 <div class="pagehead">
   <div>
-    <h1>{{ d.name }}</h1>
-    <p class="sub">{{ d.count }} transaction{{ 's' if d.count != 1 }}{% if d.first %} since {{ d.first.strftime('%-d %B %Y') }}{% endif %}</p>
+    <h1>{{ d.label }}</h1>
+    <p class="sub">{% if d.nickname %}Your nickname for {{ d.name }}. {% endif %}{{ d.count }} transaction{{ 's' if d.count != 1 }}{% if d.first %} since {{ d.first.strftime('%-d %B %Y') }}{% endif %}</p>
   </div>
+  <details class="more rename admin-only">
+    <summary class="btn quiet small">{{ 'Change nickname' if d.nickname else 'Give it a nickname' }}</summary>
+    <div class="pop">
+      <form method="post" action="/payees/nickname" class="fields one">
+        <input type="hidden" name="name" value="{{ d.name }}">
+        <label>Nickname <input name="nickname" value="{{ d.nickname }}" maxlength="60" placeholder="e.g. Mum and Dad, car loan" autocomplete="off"></label>
+        <p class="muted small" style="margin:0">Shown instead of “{{ d.name }}” on Payees, Review, Summary and Bills. The bank’s own description stays on each transaction.</p>
+        <div><button class="small">Save nickname</button>{% if d.nickname %} <button class="quiet small" name="clear" value="1">Use the bank’s name</button>{% endif %}</div>
+      </form>
+    </div>
+  </details>
 </div>
+{% if renamed == '1' %}<p class="flash" role="status">Saved. This payee now shows as {{ d.label }}.</p>{% elif renamed == '0' %}<p class="flash" role="status">Nickname cleared. This payee shows as {{ d.name }} again.</p>{% endif %}
 
 <div class="kpis">
   <div class="kpi"><b>{{ d.this_period|money }}</b><span>This pay period</span></div>

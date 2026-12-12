@@ -6,7 +6,7 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
-## 1.11.0
+## 1.12.0
 
 - **Roles are now Owner, Admin and Viewer**: the owner runs the whole site, an admin runs one household, and a viewer
   can look but not change anything (this used to say "read only"). Households and sign-ins explains each one.
@@ -24,6 +24,16 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 - **Sign out everywhere** for any sign-in, handy if a phone is lost.
 - **Safer owner changes**: **Make owner** adds another owner (you stay one) and now needs their name typed. An owner
   can't be deleted until they're no longer an owner, and the last owner can't be removed.
+
+## 1.11.0
+
+- **Nicknames for payees**: on a payee's page, choose **Give it a nickname** and type a name that's easier to
+  remember, such as "Mum and Dad loan". The nickname shows on Payees, Review, Summary, bill suggestions and the
+  payee's page, and searching Payees or Transactions finds it. The bank's own description stays on each transaction,
+  and **Use the bank's name** puts the automatic name back.
+- **Clearer automatic payee names**: names made from a bank's description no longer stop at a symbol or start with
+  "To" or "From", so "AP#24907898 TO E & C VAN ZYL LOAN PYMT" becomes "E & C Van" rather than "To E &". A few payees
+  named this way get a new automatic name, and a bill suggestion you dismissed for one of them may show again.
 
 ## 1.10.0
 
