@@ -286,6 +286,8 @@ class User(SQLModel, table=True):
     signup_household: str = ""  # the household name chosen at sign-up, made into a profile once approved
     badge_emoji: str = ""  # shown instead of the initial, from BADGE_EMOJI
     badge_colour: str = ""  # from BADGE_COLOURS
+    last_signin_at: Optional[datetime] = None  # when they last signed in with their password and code
+    last_seen_at: Optional[datetime] = None  # when they last opened Payday (to the nearest few minutes)
 
 
 class SiteSetting(SQLModel, table=True):
@@ -311,6 +313,7 @@ class Profile(SQLModel, table=True):
     name: str
     db_file: str  # SQLite: file relative to the data folder. PostgreSQL: the schema name
     created_at: Optional[datetime] = None
+    last_active_at: Optional[datetime] = None  # when a member last opened it (to the nearest few minutes)
 
 
 class Membership(SQLModel, table=True):
@@ -340,6 +343,27 @@ class NotifySent(SQLModel, table=True):
     profile_id: int
     key: str = Field(index=True)
     sent_at: Optional[datetime] = None
+
+
+class SignIn(SQLModel, table=True):
+    """One signed-in phone or browser, so the owner can see how many a login has. Keyed by when it signed in;
+    no address or location is kept."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    issued: int  # the sign-in cookie's issue time, which stays the same for the life of that sign-in
+    version: int  # the login's session_version then: signing out everywhere ends it
+    device: str = ""  # e.g. "iPhone", "Chrome on Windows"
+    last_seen: Optional[datetime] = None
+
+
+class AdminLog(SQLModel, table=True):
+    """Who changed households, roles, invites and sign-ins, and when. Never holds money or bank details."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    at: Optional[datetime] = Field(default=None, index=True)
+    actor: str = ""  # the username who did it
+    action: str = ""  # e.g. "Changed role"
+    detail: str = ""  # e.g. "celeste to Viewer"
+    profile_id: Optional[int] = Field(default=None, index=True)
 
 
 class Invite(SQLModel, table=True):
@@ -543,7 +567,8 @@ NEW_COLUMNS = {  # added to profile databases after the first release
 
 
 SITE_TABLES = [User.__table__, Profile.__table__, Membership.__table__, Invite.__table__,
-               SiteSetting.__table__, PushDevice.__table__, NotifySent.__table__, HeldUpload.__table__]
+               SiteSetting.__table__, PushDevice.__table__, NotifySent.__table__, HeldUpload.__table__,
+               SignIn.__table__, AdminLog.__table__]
 PROFILE_TABLES = [t for t in SQLModel.metadata.sorted_tables if t not in SITE_TABLES]
 SITE_COLUMNS = {
     "user": [("is_owner", "BOOLEAN NOT NULL DEFAULT 0"), ("totp_secret", "VARCHAR NOT NULL DEFAULT ''"),
@@ -551,7 +576,9 @@ SITE_COLUMNS = {
              ("backup_codes", "VARCHAR NOT NULL DEFAULT ''"), ("last_profile_id", "INTEGER"), ("email", "VARCHAR"),
              ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("status", "VARCHAR NOT NULL DEFAULT 'active'"),
              ("terms_accepted_at", "TIMESTAMP"), ("signup_household", "VARCHAR NOT NULL DEFAULT ''"),
-             ("badge_emoji", "VARCHAR NOT NULL DEFAULT ''"), ("badge_colour", "VARCHAR NOT NULL DEFAULT ''")],
+             ("badge_emoji", "VARCHAR NOT NULL DEFAULT ''"), ("badge_colour", "VARCHAR NOT NULL DEFAULT ''"),
+             ("last_signin_at", "TIMESTAMP"), ("last_seen_at", "TIMESTAMP")],
+    "profile": [("last_active_at", "TIMESTAMP")],
     "membership": [("notify", "VARCHAR NOT NULL DEFAULT ''")],
 }
 

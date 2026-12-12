@@ -1,0 +1,8 @@
+{% if log %}
+<div class="list adminlog" id="log" style="margin-top:.75rem">
+  {% for e in log %}
+  <div class="row"><div class="grow"><span class="title">{{ e.action }}</span>{% if e.detail %} <span class="muted">{{ e.detail }}</span>{% endif %}
+    <div class="muted small">{{ e.actor or 'someone' }} · {{ e.at|local_when }}{% if log_links is defined and e.profile_id and names.get(e.profile_id) %} · <a href="/site/households/{{ e.profile_id }}">{{ names[e.profile_id] }}</a>{% endif %}</div></div></div>
+  {% endfor %}
+</div>
+{% else %}<p class="muted small" id="log">Nothing yet. Changes from now on appear here.</p>{% endif %}

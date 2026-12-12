@@ -92,7 +92,7 @@
 
   {% elif step == 'invite' %}
   <h1>Join {{ profile_name }}</h1>
-  <p class="muted">You’ve been invited to the {{ profile_name }} profile on Payday, {{ 'with admin rights' if role == 'admin' else 'with read-only access' }}.</p>
+  <p class="muted">You’ve been invited to the {{ profile_name }} profile on Payday, {{ 'as an admin, who can change everything' if role == 'admin' else 'as a viewer, who can look but not change anything' }}.</p>
   <form method="post" action="/invite/{{ token }}" class="card">
     {% if signed_in %}
     <p>You’re signed in as <strong>{{ signed_in }}</strong>. Join with this login?</p>
