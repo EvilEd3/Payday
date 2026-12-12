@@ -37,7 +37,7 @@
   <div class="menu">
     {% for pid, pname, role in profs %}
     <form method="post" action="/profiles/switch"><input type="hidden" name="profile_id" value="{{ pid }}">
-      <button class="{{ 'on' if prof and prof.id == pid }}">{{ pname }}<small>{{ 'Admin' if role == 'admin' else 'Read only' }}</small></button></form>
+      <button class="{{ 'on' if prof and prof.id == pid }}">{{ pname }}<small>{{ role_name(role) }}</small></button></form>
     {% endfor %}
   </div>
 </details>
@@ -76,7 +76,7 @@
     <details class="usermenu">
       <summary aria-label="Your account">{{ badge(me) }}</summary>
       <div class="menu">
-        <div class="me">{{ me.username }}{% if prof %}<small>{{ 'Admin' if me.role == 'admin' else 'Read only' }} in {{ prof.name }}</small>{% endif %}</div>
+        <div class="me">{{ me.username }}{% if prof %}<small>{{ role_name(me.role) }} in {{ prof.name }}</small>{% endif %}</div>
         <a href="/settings?tab=you">Your settings</a>
         {% if me.is_owner %}<a href="/site" {% if page=='site' %}aria-current="page"{% endif %}>Households and sign-ins</a>{% endif %}
         <form method="post" action="/logout"><button>Sign out</button></form>
@@ -116,7 +116,7 @@
       <span class="sg-h">You</span>
       <div class="tiles">{{ navlink('/settings', 'settings', 'Settings', 'settings') }}</div>
       {% if me.is_owner %}<a class="row" href="/site" {% if page=='site' %}aria-current="page"{% endif %}>Households and sign-ins</a>{% endif %}
-      <div class="me">Signed in as {{ me.username }}{% if prof %}, {{ 'admin' if me.role == 'admin' else 'read only' }} in {{ prof.name }}{% endif %}</div>
+      <div class="me">Signed in as {{ me.username }}{% if prof %}, {{ role_name(me.role)|lower }} in {{ prof.name }}{% endif %}</div>
       <form method="post" action="/logout"><button>Sign out</button></form>
     </div>
   </details>

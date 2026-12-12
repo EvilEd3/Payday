@@ -17,7 +17,7 @@
   'exists': 'There’s already a category with that name.', 'builtin': 'Built-in categories can’t be renamed or merged away.',
   'inuse': 'That category is still used. Merge it into another instead.',
   'lastadmin': 'A household must always have an admin. Make someone else admin first.',
-  'lastowner': 'Make someone else site owner before deleting your account.',
+  'lastowner': 'Make someone else an owner before deleting your account.',
   'badcode': 'Your password or code wasn’t right.', 'bademail': 'Enter a valid email address that isn’t used by another account.',
   'badrule': 'A rule needs at least one condition and a category. If the text starts with re: it must be a valid pattern.',
   'opening': 'An opening balance needs both an amount and a date.',
@@ -25,7 +25,7 @@
   'anchor': 'For weekly or fortnightly pay, give the date of one payday.',
   'badname': 'That name can’t be used. Usernames are 3 to 40 letters, numbers, dots, dashes or underscores, and can’t already be taken.',
   'notokens': 'Paste at least one token to save.', 'badtokens': 'Those tokens didn’t work, so they weren’t saved.',
-  'testfail': 'The connection didn’t work.', 'owneronly': 'Only the site owner can use personal app tokens.',
+  'testfail': 'The connection didn’t work.', 'owneronly': 'Only an owner can use personal app tokens.',
   'noconnect': 'Bank connections aren’t open yet.', 'cancelled': 'Connecting was cancelled. Nothing changed.',
   'badstate': 'That connection attempt expired or didn’t match. Start again.'} %}
 
@@ -325,12 +325,12 @@
   <div class="row">
     {{ pic }}
     <div class="grow"><span class="title">{{ name }}</span>{% if m.user_id == me.id %} <span class="chip">you</span>{% endif %}
-      <div class="muted small">{{ 'Admin' if m.role == 'admin' else 'Read only' }}{% if not has2fa %} · hasn’t finished setting up{% endif %}</div></div>
+      <div class="muted small">{{ role_name(m.role) }}{% if not has2fa %} · hasn’t finished setting up{% endif %}</div></div>
     {% if m.user_id != me.id %}
     <form class="inline" method="post" action="/members/{{ m.id }}">
       <select name="role" aria-label="Role for {{ name }}" data-autosubmit>
         <option value="admin" {% if m.role == 'admin' %}selected{% endif %}>Admin</option>
-        <option value="viewer" {% if m.role != 'admin' %}selected{% endif %}>Read only</option>
+        <option value="viewer" {% if m.role != 'admin' %}selected{% endif %}>Viewer</option>
       </select>
       <noscript><button class="quiet small">Save</button></noscript>
     </form>
@@ -344,14 +344,14 @@
   <h2>Invite someone</h2>
   <form method="post" action="/members/invite" class="panel fields" style="margin-top:.75rem">
     <label>Who it’s for <input name="note" maxlength="60" placeholder="e.g. Sarah"></label>
-    <label>They can <select name="role"><option value="viewer">Look only (read only)</option><option value="admin">Change everything (admin)</option></select></label>
+    <label>They can <select name="role"><option value="viewer">Look only (viewer)</option><option value="admin">Change everything (admin)</option></select></label>
     <div class="wide"><button>Make an invite link</button></div>
   </form>
   {% if invites %}
   <div class="list" style="margin-top:.75rem">
     {% for i in invites %}
     <div class="row"><div class="grow"><span class="title">{{ i.note or 'Invite' }}</span>
-      <div class="muted small">{{ 'Admin' if i.role == 'admin' else 'Read only' }} · expires {{ i.expires_at|dmy }}</div></div>
+      <div class="muted small">{{ role_name(i.role) }} · expires {{ i.expires_at|dmy }}</div></div>
       <form method="post" action="/members/invites/{{ i.id }}/delete"><button class="quiet small">Cancel</button></form></div>
     {% endfor %}
   </div>

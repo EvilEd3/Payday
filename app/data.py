@@ -296,7 +296,7 @@ def site_backup_zip(profiles: list[Profile], key_file: Path) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         with Session(site_engine) as s:
-            shared = {t.name: _rows(s, t) for t in SITE_TABLES if t.name != "heldupload"}
+            shared = {t.name: _rows(s, t) for t in SITE_TABLES if t.name not in ("heldupload", "signin")}
         z.writestr("site.json", json.dumps({"format": "payday-site-backup", "version": 1,
                                             "created": datetime.now(timezone.utc).isoformat(), "tables": shared}))
         for p in profiles:

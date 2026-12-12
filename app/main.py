@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import re
+import logging
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -28,13 +29,13 @@ from .bills import APPROX_DAYS, match_pending, nearest_unpaid_due, occurrences, 
 from .categorise import (categorise, rule_matches, find_partner, get_or_create_category, learn, link_transfer,
                          pair_transfers, recategorise_all)
 from .auth import _sign as auth_sign
-from .auth import (COOKIE, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS, any_users, backup_codes_left, bootstrap_admin,
+from .auth import (COOKIE, IDLE_HOURS, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS, any_users, backup_codes_left, bootstrap_admin,
                    check_totp, create_profile, create_user, current_profile, current_user, find_invite, hash_password,
                    make_cookie, make_invite, make_pre_cookie, memberships, new_backup_codes, new_totp_secret, otpauth_uri,
                    password_problem, profile_admins, refresh_cookie, use_backup_code, user_from_cookie,
                    user_from_pre_cookie, verify_password)
-from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PendingTransaction, Profile, PushDevice,
-                 PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, get_setting,
+from .db import (AdminLog, SignIn, Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PendingTransaction, Profile, PushDevice,
+                 PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, engine_for, get_setting,
                  init_db, set_setting, set_site_setting, site_engine, site_setting, use_profile)
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
@@ -393,7 +394,7 @@ async def auth(request: Request, call_next):
             return RedirectResponse(f"/login?next={quote(target, safe='')}", status_code=303)
         return _deny("Please sign in again.", 401)
     if path.startswith("/site") and not user.is_owner:
-        return _deny("Only the site owner can open that.", 403)
+        return _deny("Only an owner can open that.", 403)
     # A notification names its household (?household=), so tapping one from another household shows it there.
     asked = request.query_params.get("household", "") if request.method == "GET" else ""
     wanted = asked if any(str(p.id) == asked for _, p in mems) else request.cookies.get(PROFILE_COOKIE, "")
@@ -408,6 +409,7 @@ async def auth(request: Request, call_next):
         return _deny("Your account is read only here.", 403)
     request.state.user = user
     request.state.profile = chosen[1] if chosen else None
+    _note_seen(user.id, chosen[1].id if chosen else None, cookie, request.headers.get("user-agent", ""))
     tokens = [current_user.set(user), current_profile.set(request.state.profile)]
     try:
         if chosen:
@@ -521,8 +523,18 @@ def _set_session_cookie(resp: Response, request: Request, value: str) -> None:
     resp.set_cookie(COOKIE, value, max_age=SESSION_DAYS * 86400, **_cookie_opts(request))
 
 
+def _mark_signin(user_id: int) -> None:
+    with Session(site_engine) as s:
+        u = s.get(User, user_id)
+        if u:
+            u.last_signin_at = datetime.now(timezone.utc)
+            s.add(u)
+            s.commit()
+
+
 def _signed_in(request: Request, user: User, next_url: str = "/") -> RedirectResponse:
     resp = back(_safe_next(next_url))
+    _mark_signin(user.id)
     _set_session_cookie(resp, request, make_cookie(user))
     resp.delete_cookie(PRE_COOKIE, path="/")
     return resp
@@ -626,6 +638,7 @@ def totp_setup(request: Request, code: str = Form(...), next: str = Form("/"), s
     s.add(user)
     s.commit()
     resp = _login_page(request, step="codes", codes=codes, next=_safe_next(next))
+    _mark_signin(user.id)
     _set_session_cookie(resp, request, make_cookie(user))
     resp.delete_cookie(PRE_COOKIE, path="/")
     return resp
@@ -746,6 +759,8 @@ def invite_accept(request: Request, token: str, username: str = Form(""), passwo
         _send_verify(request, s, user)
     if not s.exec(select(Membership).where(Membership.user_id == user.id, Membership.profile_id == prof.id)).first():
         s.add(Membership(user_id=user.id, profile_id=prof.id, role=inv.role))
+        s.add(AdminLog(at=datetime.now(timezone.utc), actor=user.username, action="Joined with an invite",
+                       detail=role_name(inv.role), profile_id=prof.id))
     inv.used_at = datetime.now(timezone.utc)
     user.last_profile_id = prof.id
     s.add(inv)
@@ -927,6 +942,7 @@ def forgot(request: Request, email: str = Form(...), s: Session = Depends(site_s
 def site_approve(request: Request, user_id: int, s: Session = Depends(site_session)):
     user = s.get(User, user_id)
     if user and user.status == "pending":
+        audit(s, request, "Approved a sign-up", f"{user.username}, {user.signup_household}")
         _activate(s, user)
         if user.email:
             mailer.send(user.email, "Your Payday account is ready",
@@ -1216,6 +1232,8 @@ def _me_profile(request: Request) -> Profile:
 def invite_member(request: Request, role: str = Form("viewer"), note: str = Form(""), s: Session = Depends(site_session)):
     prof = _me_profile(request)
     token = make_invite(s, "join", request.state.user.id, profile_id=prof.id, role=role, note=note)
+    audit(s, request, "Made an invite link", f"{role_name(role)}{', for ' + note.strip()[:60] if note.strip() else ''}", prof.id)
+    s.commit()
     return _settings("members", msg="invited", link=_link(request, f"/invite/{token}"))
 
 
@@ -1223,6 +1241,7 @@ def invite_member(request: Request, role: str = Form("viewer"), note: str = Form
 def cancel_invite(request: Request, invite_id: int, s: Session = Depends(site_session)):
     inv = s.get(Invite, invite_id)
     if inv and inv.profile_id == _me_profile(request).id and inv.kind == "join":
+        audit(s, request, "Revoked an invite", inv.note or role_name(inv.role), inv.profile_id)
         s.delete(inv)
         s.commit()
     return _settings("members", msg="deleted")
@@ -1237,6 +1256,8 @@ def edit_member(request: Request, member_id: int, role: str = Form(...), s: Sess
     role = role if role in ("admin", "viewer") else "viewer"
     if m.role == "admin" and role != "admin" and profile_admins(s, prof.id) <= 1:
         return _settings("members", msg="lastadmin")
+    if m.role != role:
+        audit(s, request, "Changed role", f"{_username(s, m.user_id)} to {role_name(role)}", prof.id)
     m.role = role
     s.add(m)
     s.commit()
@@ -1250,6 +1271,7 @@ def remove_member(request: Request, member_id: int, s: Session = Depends(site_se
     if m and m.profile_id == prof.id:
         if m.role == "admin" and profile_admins(s, prof.id) <= 1:
             return _settings("members", msg="lastadmin")
+        audit(s, request, "Removed from household", _username(s, m.user_id), prof.id)
         s.delete(m)
         s.commit()
     return _settings("members", msg="deleted")
@@ -1262,6 +1284,7 @@ def leave_profile(request: Request, s: Session = Depends(site_session)):
     if m:
         if m.role == "admin" and profile_admins(s, prof.id) <= 1:
             return _settings("members", msg="lastadmin")
+        audit(s, request, "Left the household", me.username, prof.id)
         s.delete(m)
         s.commit()
     resp = back("/")
@@ -3404,29 +3427,200 @@ def restore_apply(request: Request, token: str = Form(...), confirm: str = Form(
     return _settings("data", msg="restored")
 
 
-# ---------- Site owner: profiles and sign-ins ----------
+# ---------- Site owner: households and sign-ins ----------
+# The owner sees how households and sign-ins are used (when, how many), never what's in them: no balances,
+# transactions, account or payee names for a household they aren't in.
+INACTIVE_DAYS = 60
+ROLE_NAMES = {"owner": "Owner", "admin": "Admin", "viewer": "Viewer"}
+
+
+def role_name(role: str) -> str:
+    return ROLE_NAMES.get(role, "Viewer")
+
+
+templates.env.globals["role_name"] = role_name
+
+
+def _username(s: Session, user_id: int | None) -> str:
+    u = s.get(User, user_id) if user_id else None
+    return u.username if u else "someone"
+
+
+def audit(s: Session, request: Request, action: str, detail: str = "", profile_id: int | None = None) -> None:
+    """Note an admin change in the log. The caller commits. Only names and roles, never money."""
+    me = getattr(request.state, "user", None)
+    s.add(AdminLog(at=datetime.now(timezone.utc), actor=me.username if me else "", action=action,
+                   detail=detail[:200], profile_id=profile_id))
+
+
+_seen_cache: dict[tuple, float] = {}
+SEEN_EVERY = 600  # write "last active" at most every 10 minutes per sign-in
+
+
+def _note_seen(user_id: int, profile_id: int | None, cookie: str | None, ua: str) -> None:
+    """Remember when a login, its household and this phone or browser were last used."""
+    try:
+        _, ver, issued, _, _ = (cookie or "").split(".")
+        issued_i, ver_i = int(issued), int(ver)
+    except ValueError:
+        return
+    key = (user_id, issued_i, profile_id)
+    now = time.time()
+    if now - _seen_cache.get(key, 0) < SEEN_EVERY:
+        return
+    if len(_seen_cache) > 5000:
+        _seen_cache.clear()
+    _seen_cache[key] = now
+    stamp = datetime.now(timezone.utc)
+    try:
+        with Session(site_engine) as s:
+            u = s.get(User, user_id)
+            if u:
+                u.last_seen_at = stamp
+                s.add(u)
+            p = s.get(Profile, profile_id) if profile_id else None
+            if p:
+                p.last_active_at = stamp
+                s.add(p)
+            row = s.exec(select(SignIn).where(SignIn.user_id == user_id, SignIn.issued == issued_i)).first()
+            if not row:
+                row = SignIn(user_id=user_id, issued=issued_i, version=ver_i)
+                for old in s.exec(select(SignIn).where(SignIn.user_id == user_id,
+                                                       SignIn.issued < int(now) - SESSION_DAYS * 86400)):
+                    s.delete(old)
+            row.version, row.device, row.last_seen = ver_i, _device_label(ua), stamp
+            s.add(row)
+            s.commit()
+    except Exception:  # noqa: BLE001 - never let bookkeeping break a page
+        logging.getLogger("payday").exception("Couldn't note when this sign-in was last used")
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    return dt.replace(tzinfo=timezone.utc) if dt and dt.tzinfo is None else dt
+
+
+def ago(dt: datetime | None) -> str:
+    dt = _aware(dt)
+    if not dt:
+        return "never"
+    days = (_local(datetime.now(timezone.utc)).date() - _local(dt).date()).days
+    secs = (datetime.now(timezone.utc) - dt).total_seconds()
+    if secs < 3600:
+        return "just now" if secs < 120 else f"{int(secs // 60)} min ago"
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < 60:
+        return f"{days} days ago"
+    return f"on {_local(dt).strftime('%-d %b %Y')}"
+
+
+templates.env.filters["ago"] = ago
+
+
+def _idle(last: datetime | None, created: datetime | None) -> bool:
+    """Not used for INACTIVE_DAYS (or never used, and older than that)."""
+    ref = _aware(last) or _aware(created)
+    return bool(ref) and (datetime.now(timezone.utc) - ref).days >= INACTIVE_DAYS
+
+
+def _devices(s: Session) -> dict[int, list]:
+    """Phones and browsers still signed in, by login."""
+    now = time.time()
+    users = {u.id: u for u in s.exec(select(User))}
+    out: dict[int, list] = {}
+    for row in s.exec(select(SignIn).order_by(SignIn.last_seen.desc())):
+        u = users.get(row.user_id)
+        seen = _aware(row.last_seen)
+        if not u or row.version != u.session_version or now - row.issued > SESSION_DAYS * 86400 \
+                or not seen or (datetime.now(timezone.utc) - seen).total_seconds() > IDLE_HOURS * 3600:
+            continue
+        out.setdefault(row.user_id, []).append(row)
+    return out
+
+
+def _last_sync(profile_id: int) -> datetime | None:
+    """When the household last synced with the bank: the time only, nothing it fetched."""
+    try:
+        with Session(engine_for(profile_id)) as ps:
+            raw = get_setting(ps, "last_sync_at")
+        return datetime.fromisoformat(raw) if raw else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _open_invites(s: Session, profile_id: int | None = None) -> list[Invite]:
+    q = select(Invite).where(Invite.used_at == None, Invite.kind.in_(("join", "reset")))  # noqa: E711
+    if profile_id:
+        q = q.where(Invite.profile_id == profile_id, Invite.kind == "join")
+    now = datetime.now(timezone.utc)
+    return [i for i in s.exec(q.order_by(Invite.expires_at)) if _aware(i.expires_at) and _aware(i.expires_at) > now]
+
+
+def _household_rows(s: Session) -> list[dict]:
+    profiles = s.exec(select(Profile).order_by(Profile.name)).all()
+    members: dict[int, list] = {}
+    for m, u in s.exec(select(Membership, User).where(Membership.user_id == User.id).order_by(User.username)):
+        members.setdefault(m.profile_id, []).append((u, m))
+    return [{"p": p, "members": members.get(p.id, []), "sync": _last_sync(p.id),
+             "idle": _idle(p.last_active_at, p.created_at)} for p in profiles]
+
+
 @app.get("/site")
 def site_page(request: Request, s: Session = Depends(site_session)):
-    profiles = s.exec(select(Profile).order_by(Profile.name)).all()
-    members = s.exec(select(Membership, User).where(Membership.user_id == User.id)).all()
-    by_profile: dict[int, list] = {}
-    for m, u in members:
-        by_profile.setdefault(m.profile_id, []).append((u.username, m.role))
-    users = s.exec(select(User).order_by(User.username)).all()
+    households = _household_rows(s)
+    names = {h["p"].id: h["p"].name for h in households}
     user_profiles: dict[int, list] = {}
-    names = {p.id: p.name for p in profiles}
-    for m, u in members:
-        user_profiles.setdefault(u.id, []).append(names.get(m.profile_id, "?"))
+    for h in households:
+        for u, m in h["members"]:
+            user_profiles.setdefault(u.id, []).append((h["p"].id, h["p"].name, m.role))
+    users = s.exec(select(User).order_by(User.username)).all()
     return templates.TemplateResponse(request, "site.html", {
-        "profiles": profiles, "by_profile": by_profile, "users": users, "user_profiles": user_profiles,
+        "households": households, "users": users, "user_profiles": user_profiles, "devices": _devices(s),
+        "idle_users": {u.id for u in users if u.status == "active" and _idle(u.last_seen_at or u.last_signin_at, u.created_at)},
+        "invites": _open_invites(s), "names": names, "usernames": {u.id: u.username for u in users},
+        "log": s.exec(select(AdminLog).order_by(AdminLog.at.desc(), AdminLog.id.desc()).limit(
+            500 if request.query_params.get("log") == "all" else 15)).all(),
+        "log_count": len(s.exec(select(AdminLog.id)).all()),
+        "inactive_days": INACTIVE_DAYS, "log_links": True,
         "mine": {pid for pid, _, _ in request.state.profiles},
         "msg": request.query_params.get("msg", ""),
-        "link": request.query_params.get("link", "") if request.query_params.get("link", "").startswith(_link(request, "/")) else "",
+        "link": _shown_link(request),
         "page": "site"})
+
+
+@app.get("/site/households/{profile_id}")
+def site_household(request: Request, profile_id: int, s: Session = Depends(site_session)):
+    prof = s.get(Profile, profile_id)
+    if not prof:
+        return _site("")
+    h = next(r for r in _household_rows(s) if r["p"].id == profile_id)
+    in_it = {u.id for u, _ in h["members"]}
+    return templates.TemplateResponse(request, "site_household.html", {
+        "h": h, "prof": prof, "devices": _devices(s),
+        "others": [u for u in s.exec(select(User).where(User.status == "active").order_by(User.username)) if u.id not in in_it],
+        "invites": _open_invites(s, profile_id),
+        "log": s.exec(select(AdminLog).where(AdminLog.profile_id == profile_id)
+                      .order_by(AdminLog.at.desc(), AdminLog.id.desc()).limit(30)).all(),
+        "inactive_days": INACTIVE_DAYS,
+        "mine": {pid for pid, _, _ in request.state.profiles},
+        "msg": request.query_params.get("msg", ""), "who": request.query_params.get("who", ""),
+        "link": _shown_link(request),
+        "page": "site"})
+
+
+def _shown_link(request: Request) -> str:
+    link = request.query_params.get("link", "")
+    return link if link.startswith(_link(request, "/")) else ""
 
 
 def _site(msg: str, **params) -> RedirectResponse:
     return back(f"/site?{urlencode({'msg': msg, **params})}")
+
+
+def _house(profile_id: int, msg: str, **params) -> RedirectResponse:
+    return back(f"/site/households/{profile_id}?{urlencode({'msg': msg, **params})}")
 
 
 @app.post("/site/profiles")
@@ -3437,36 +3631,118 @@ def site_add_profile(request: Request, name: str = Form(...), join: bool = Form(
     me = s.get(User, request.state.user.id)
     prof = create_profile(s, name, me if join else None)
     start_profile(prof.id)
+    audit(s, request, "Created household", prof.name, prof.id)
     if join:
-        return _site("created")
+        s.commit()
+        return _house(prof.id, "created")
     token = make_invite(s, "join", me.id, profile_id=prof.id, role="admin", note=f"First admin of {prof.name}")
-    return _site("created", link=_link(request, f"/invite/{token}"))
+    audit(s, request, "Made an invite link", "Admin, first admin", prof.id)
+    s.commit()
+    return _house(prof.id, "created", link=_link(request, f"/invite/{token}"))
 
 
 @app.post("/site/profiles/{profile_id}/invite")
-def site_invite(request: Request, profile_id: int, s: Session = Depends(site_session)):
+def site_invite(request: Request, profile_id: int, role: str = Form("admin"), note: str = Form(""),
+                s: Session = Depends(site_session)):
     if not s.get(Profile, profile_id):
         return _site("")
-    token = make_invite(s, "join", request.state.user.id, profile_id=profile_id, role="admin", note="Admin")
-    return _site("invited", link=_link(request, f"/invite/{token}"))
+    role = role if role in ("admin", "viewer") else "viewer"
+    token = make_invite(s, "join", request.state.user.id, profile_id=profile_id, role=role, note=note or role_name(role))
+    audit(s, request, "Made an invite link", f"{role_name(role)}{', for ' + note.strip()[:60] if note.strip() else ''}", profile_id)
+    s.commit()
+    return _house(profile_id, "invited", link=_link(request, f"/invite/{token}"))
+
+
+@app.post("/site/profiles/{profile_id}/rename")
+def site_rename(request: Request, profile_id: int, name: str = Form(...), s: Session = Depends(site_session)):
+    prof = s.get(Profile, profile_id)
+    new = " ".join(name.split())[:60]
+    if not prof or not new:
+        return _house(profile_id, "badname")
+    if new != prof.name:
+        audit(s, request, "Renamed household", f"{prof.name} to {new}", profile_id)
+        prof.name = new
+        s.add(prof)
+        s.commit()
+    return _house(profile_id, "saved")
+
+
+@app.post("/site/profiles/{profile_id}/members")
+def site_add_member(request: Request, profile_id: int, user_id: int = Form(...), role: str = Form("viewer"),
+                    s: Session = Depends(site_session)):
+    prof, user = s.get(Profile, profile_id), s.get(User, user_id)
+    if not prof or not user or user.status != "active":
+        return _house(profile_id, "")
+    role = role if role in ("admin", "viewer") else "viewer"
+    if not s.exec(select(Membership).where(Membership.user_id == user_id, Membership.profile_id == profile_id)).first():
+        s.add(Membership(user_id=user_id, profile_id=profile_id, role=role))
+        audit(s, request, "Added to household", f"{user.username} as {role_name(role)}", profile_id)
+        s.commit()
+    return _house(profile_id, "added", who=user.username)
+
+
+@app.post("/site/members/{member_id}")
+def site_member_role(request: Request, member_id: int, role: str = Form(...), s: Session = Depends(site_session)):
+    m = s.get(Membership, member_id)
+    if not m:
+        return _site("")
+    role = role if role in ("admin", "viewer") else "viewer"
+    if m.role == "admin" and role != "admin" and profile_admins(s, m.profile_id) <= 1:
+        return _house(m.profile_id, "lastadmin", who=_username(s, m.user_id))
+    if m.role != role:
+        audit(s, request, "Changed role", f"{_username(s, m.user_id)} to {role_name(role)}", m.profile_id)
+        m.role = role
+        s.add(m)
+        s.commit()
+    return _house(m.profile_id, "saved")
+
+
+@app.post("/site/members/{member_id}/delete")
+def site_member_remove(request: Request, member_id: int, s: Session = Depends(site_session)):
+    m = s.get(Membership, member_id)
+    if not m:
+        return _site("")
+    pid, who = m.profile_id, _username(s, m.user_id)
+    if m.role == "admin" and profile_admins(s, pid) <= 1:
+        return _house(pid, "lastadmin", who=who)
+    audit(s, request, "Removed from household", who, pid)
+    s.delete(m)
+    s.commit()
+    return _house(pid, "removed", who=who)
 
 
 @app.post("/site/profiles/{profile_id}/delete")
 def site_delete_profile(request: Request, profile_id: int, confirm: str = Form(""), s: Session = Depends(site_session)):
     prof = s.get(Profile, profile_id)
-    if not prof or confirm.strip().lower() != prof.name.strip().lower():
-        return _site("badconfirm")
+    if not prof:
+        return _site("")
+    if confirm.strip().lower() != prof.name.strip().lower():
+        return _house(profile_id, "badconfirm")
     if akahu.is_running(profile_id):
-        return _site("syncing")
+        return _house(profile_id, "syncing")
     unschedule_sync(profile_id)
     for m in s.exec(select(Membership).where(Membership.profile_id == profile_id)):
         s.delete(m)
     for i in s.exec(select(Invite).where(Invite.profile_id == profile_id)):
         s.delete(i)
+    audit(s, request, "Deleted household", prof.name)
     s.delete(prof)
     s.commit()
     data.drop_profile_data(prof)
     return _site("deleted")
+
+
+@app.post("/site/invites/{invite_id}/delete")
+def site_revoke_invite(request: Request, invite_id: int, back_to: str = Form(""), s: Session = Depends(site_session)):
+    inv = s.get(Invite, invite_id)
+    if inv and inv.kind in ("join", "reset") and not inv.used_at:
+        what = "password link" if inv.kind == "reset" else "invite"
+        audit(s, request, f"Revoked a {what}", inv.note or role_name(inv.role), inv.profile_id)
+        s.delete(inv)
+        s.commit()
+    if back_to.isdigit() and s.get(Profile, int(back_to)):
+        return _house(int(back_to), "revoked")
+    return _site("revoked")
 
 
 @app.post("/site/users/{user_id}/reset")
@@ -3475,6 +3751,8 @@ def site_reset_password(request: Request, user_id: int, s: Session = Depends(sit
     if not user:
         return _site("")
     token = make_invite(s, "reset", request.state.user.id, user_id=user.id, note=f"Password for {user.username}", days=1)
+    audit(s, request, "Made a password link", user.username)
+    s.commit()
     return _site("resetlink", link=_link(request, f"/reset/{token}"), who=user.username)
 
 
@@ -3485,9 +3763,24 @@ def site_reset_2fa(request: Request, user_id: int, s: Session = Depends(site_ses
         user.totp_enabled, user.totp_secret, user.backup_codes = False, "", ""
         user.session_version += 1
         s.add(user)
+        audit(s, request, "Reset two-step sign-in", user.username)
         s.commit()
         return _site("2fa", who=user.username)
     return _site("")
+
+
+@app.post("/site/users/{user_id}/signout")
+def site_signout_user(request: Request, user_id: int, s: Session = Depends(site_session)):
+    user = s.get(User, user_id)
+    if not user or user.id == request.state.user.id:
+        return _site("")
+    user.session_version += 1  # every phone and browser they're signed in on is signed out
+    s.add(user)
+    for row in s.exec(select(SignIn).where(SignIn.user_id == user.id)):
+        s.delete(row)
+    audit(s, request, "Signed out everywhere", user.username)
+    s.commit()
+    return _site("signedout", who=user.username)
 
 
 @app.post("/site/users/{user_id}/delete")
@@ -3495,6 +3788,8 @@ def site_delete_user(request: Request, user_id: int, s: Session = Depends(site_s
     user = s.get(User, user_id)
     if not user or user.id == request.state.user.id:
         return _site("")
+    if user.is_owner:
+        return _site("ownerdelete", who=user.username)
     for m in s.exec(select(Membership).where(Membership.user_id == user.id)):
         if m.role == "admin" and profile_admins(s, m.profile_id) <= 1:
             return _site("lastadmin", who=user.username)
@@ -3503,21 +3798,36 @@ def site_delete_user(request: Request, user_id: int, s: Session = Depends(site_s
     for i in s.exec(select(Invite).where(Invite.user_id == user.id)):
         s.delete(i)
     for row in [*s.exec(select(PushDevice).where(PushDevice.user_id == user.id)),
-                *s.exec(select(NotifySent).where(NotifySent.user_id == user.id))]:
+                *s.exec(select(NotifySent).where(NotifySent.user_id == user.id)),
+                *s.exec(select(SignIn).where(SignIn.user_id == user.id))]:
         s.delete(row)
+    audit(s, request, "Deleted sign-in", user.username)
     s.delete(user)
     s.commit()
     return _site("userdeleted")
 
 
 @app.post("/site/users/{user_id}/owner")
-def site_owner(request: Request, user_id: int, s: Session = Depends(site_session)):
+def site_owner(request: Request, user_id: int, confirm: str = Form(""), s: Session = Depends(site_session)):
+    """Adds another owner, or takes it away from one. It never takes it from you: you stay an owner."""
     user = s.get(User, user_id)
-    if user and user.id != request.state.user.id:
-        user.is_owner = not user.is_owner
-        s.add(user)
-        s.commit()
-    return _site("saved")
+    if not user or user.id == request.state.user.id:
+        return _site("")
+    if not user.is_owner:
+        if confirm.strip().lower() != user.username.lower():
+            return _site("badownerconfirm", who=user.username)
+        if user.status != "active":
+            return _site("")
+        user.is_owner = True
+        audit(s, request, "Made owner", user.username)
+    else:
+        if len(s.exec(select(User).where(User.is_owner == True)).all()) <= 1:  # noqa: E712
+            return _site("lastowner")
+        user.is_owner = False
+        audit(s, request, "Removed as owner", user.username)
+    s.add(user)
+    s.commit()
+    return _site("owner" if user.is_owner else "notowner", who=user.username)
 
 
 @app.post("/site/backup")

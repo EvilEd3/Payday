@@ -1303,3 +1303,16 @@ details.paychange > p { margin: .6rem 0 0; }
 .ro-name { font-weight: 600; }
 .ro-figs { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .875rem; color: var(--muted); }
 .ro-figs b { color: var(--ink); font-weight: 700; }
+
+/* Households and sign-ins (site owner) */
+.row a.title { color: inherit; text-decoration: none; }
+.row a.title:hover { text-decoration: underline; }
+.warn-text { color: var(--flax); }
+.roles-help { margin-bottom: .5rem; }
+.roles-help > summary { cursor: pointer; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+.roles-help ul { margin: .75rem 0 .5rem; padding-left: 1.2rem; display: grid; gap: .4rem; }
+.roles-help p { margin: 0; }
+.usage-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin-top: .5rem; }
+.usage-tiles .panel { display: grid; gap: .2rem; padding: .8rem 1rem; }
+.usage-tiles strong { font-size: 1.15rem; }
+.panel.fields.top { align-content: start; }

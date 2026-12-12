@@ -2,13 +2,19 @@
 {% block title %}Households and sign-ins · Payday{% endblock %}
 {% block content %}
 {% set me = request.state.user %}
-{% set notes = {'created': 'Household created.', 'deleted': 'Household deleted, with all its data.', 'invited': 'Invite link made.',
-  'resetlink': 'Password link made for ' ~ request.query_params.get('who', '') ~ '. It works once, for 24 hours.',
-  '2fa': 'Two-step sign-in reset for ' ~ request.query_params.get('who', '') ~ '. They’ll set it up again next time they sign in.',
-  'userdeleted': 'Login deleted.', 'saved': 'Saved.', 'approved': request.query_params.get('who', '') ~ ' approved. Their household is ready.'} %}
-{% set bad = {'badconfirm': 'Type the household’s name exactly to delete it.', 'badname': 'Give the household a name.',
-  'syncing': 'That household is syncing with the bank. Try again in a minute.',
-  'lastadmin': request.query_params.get('who', '') ~ ' is the only admin of a household. Make someone else admin there first.',
+{% set who = request.query_params.get('who', '') %}
+{% set notes = {'deleted': 'Household deleted, with all its data.',
+  'resetlink': 'Password link made for ' ~ who ~ '. It works once, for 24 hours.',
+  '2fa': 'Two-step sign-in reset for ' ~ who ~ '. They’ll set it up again next time they sign in.',
+  'signedout': who ~ ' is signed out on every phone and browser.',
+  'owner': who ~ ' is now an owner too. You’re still an owner.', 'notowner': who ~ ' is no longer an owner.',
+  'revoked': 'Link revoked. It no longer works.',
+  'userdeleted': 'Login deleted.', 'saved': 'Saved.', 'approved': who ~ ' approved. Their household is ready.'} %}
+{% set bad = {'badname': 'Give the household a name.',
+  'lastadmin': who ~ ' is the only admin of a household. Make someone else admin there first.',
+  'lastowner': 'There has to be at least one owner.',
+  'ownerdelete': who ~ ' is an owner. Remove them as owner first.',
+  'badownerconfirm': 'Type ' ~ who ~ ' exactly to make them an owner.',
   'badcode': 'Your password or code wasn’t right, so nothing was downloaded.'} %}
 <div class="pagehead"><div><h1>Households and sign-ins</h1></div>
   <a class="btn quiet small" href="/site/details">Site details and sign-up</a></div>
@@ -32,30 +38,43 @@
 {% if msg in notes %}<p class="flash" role="status">{{ notes[msg] }}</p>{% elif msg in bad %}<p class="flash bad" role="alert">{{ bad[msg] }}</p>{% endif %}
 {% if link %}
 <div class="panel invite-link" role="status">
-  <strong>{{ 'Password link' if msg == 'resetlink' else 'Invite link' }}</strong>
-  <p class="muted small">Send it to the person yourself. It works once{{ ', for 24 hours' if msg == 'resetlink' else ', for 7 days' }}.</p>
+  <strong>Password link</strong>
+  <p class="muted small">Send it to the person yourself. It works once, for 24 hours.</p>
   <div class="copyrow"><input readonly value="{{ link }}" aria-label="Link" data-select-all><button type="button" class="quiet" data-copy="{{ link }}">Copy</button></div>
 </div>
 {% endif %}
 
+<details class="panel roles-help">
+  <summary><strong>Owner, Admin and Viewer</strong> <span class="muted small">What each can do</span></summary>
+  <ul class="small">
+    <li><strong>Owner</strong> runs this Payday site: this page, every household and every sign-in. An owner sees when households and sign-ins are used, never their money. Being an owner doesn’t put you in a household. <strong>Make owner</strong> adds another owner; you stay one too.</li>
+    <li><strong>Admin</strong> runs one household: bank connection, bills, settings, and who’s in it.</li>
+    <li><strong>Viewer</strong> can look at a household but not change it.</li>
+  </ul>
+  <p class="muted small">Households and sign-ins not used for {{ inactive_days }} days are tagged Inactive.</p>
+</details>
+
 <section class="section">
   <h2>Households</h2>
   <div class="list" style="margin-top:.75rem">
-    {% for p in profiles %}
+    {% for h in households %}{% set p = h.p %}{% set ms = h.members %}
     <div class="row">
-      <div class="grow"><span class="title">{{ p.name }}</span>{% if p.id in mine %} <span class="chip">you’re in it</span>{% endif %}
-        <div class="muted small">{% set ms = by_profile.get(p.id, []) %}{{ ms|length }} member{{ 's' if ms|length != 1 }}{% if ms %}: {% for n, r in ms %}{{ n }}{{ ' (admin)' if r == 'admin' }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</div></div>
-      <form method="post" action="/site/profiles/{{ p.id }}/invite"><button class="quiet small">Invite an admin</button></form>
+      <div class="grow"><a class="title" href="/site/households/{{ p.id }}">{{ p.name }}</a>{% if p.id in mine %} <span class="chip">you’re in it</span>{% endif %}{% if h.idle %} <span class="chip due">Inactive</span>{% endif %}
+        <div class="muted small">{{ ms|length }} member{{ 's' if ms|length != 1 }}{% if ms %}: {% for u, m in ms %}{{ u.username }} ({{ role_name(m.role) }}){{ ', ' if not loop.last }}{% endfor %}{% endif %}</div>
+        <div class="muted small">Last active {{ p.last_active_at|ago }} · {% if h.sync %}bank synced {{ h.sync|ago }}{% else %}no bank sync yet{% endif %}</div></div>
+      <a class="btn quiet small" href="/site/households/{{ p.id }}">Manage</a>
+      {% if h.idle %}
       <details class="more danger-zone">
-        <summary class="btn danger small">Delete</summary>
+        <summary class="btn danger small">Remove</summary>
         <form method="post" action="/site/profiles/{{ p.id }}/delete" class="pop">
           <p class="small">Deletes {{ p.name }} and all its data, for everyone in it. This can’t be undone.</p>
-          <label>Type <strong>{{ p.name }}</strong> <input name="confirm" autocomplete="off" required></label>
+          <label><span>Type <strong>{{ p.name }}</strong></span> <input name="confirm" autocomplete="off" required></label>
           <button class="danger small">Delete for good</button>
         </form>
       </details>
+      {% endif %}
     </div>
-    {% else %}<div class="row muted">No profiles yet.</div>{% endfor %}
+    {% else %}<div class="row muted">No households yet.</div>{% endfor %}
   </div>
   <form method="post" action="/site/profiles" class="panel fields" style="margin-top:.75rem">
     <label>New household name <input name="name" maxlength="60" placeholder="e.g. Mum and Dad" required></label>
@@ -67,19 +86,53 @@
 <section class="section">
   <h2>Sign-ins</h2>
   <div class="list" style="margin-top:.75rem">
-    {% for u in users %}
+    {% for u in users %}{% set devs = devices.get(u.id, []) %}
     <div class="row">
-      <div class="grow"><span class="title">{{ u.username }}</span>{% if u.id == me.id %} <span class="chip">you</span>{% endif %}{% if u.is_owner %} <span class="chip paid">site owner</span>{% endif %}
-        <div class="muted small">{{ u.email or 'no email' }}{% if u.email and not u.email_verified %} (unconfirmed){% endif %} · {{ user_profiles.get(u.id, [])|join(', ') or ('waiting for approval' if u.status == 'pending' else 'unconfirmed sign-up' if u.status == 'unverified' else 'in no household') }}{% if not u.totp_enabled and u.status == 'active' %} · two-step sign-in not set up{% endif %}</div></div>
+      <div class="grow"><span class="title">{{ u.username }}</span>{% if u.id == me.id %} <span class="chip">you</span>{% endif %}{% if u.is_owner %} <span class="chip paid">Owner</span>{% endif %}{% if u.id in idle_users %} <span class="chip due">Inactive</span>{% endif %}
+        <div class="muted small">{{ u.email or 'no email' }}{% if u.email and not u.email_verified %} (unconfirmed){% endif %} ·
+          {% set ps = user_profiles.get(u.id, []) %}{% if ps %}{% for pid, pname, r in ps %}<a href="/site/households/{{ pid }}">{{ pname }}</a> ({{ role_name(r) }}){{ ', ' if not loop.last }}{% endfor %}{% else %}{{ 'waiting for approval' if u.status == 'pending' else 'unconfirmed sign-up' if u.status == 'unverified' else 'in no household' }}{% endif %}</div>
+        {% if u.status == 'active' %}<div class="muted small">Last signed in {{ u.last_signin_at|ago }} · {% if u.totp_enabled %}2FA on{% else %}<span class="warn-text">2FA not set up</span>{% endif %} · {{ devs|length }} device{{ 's' if devs|length != 1 }} signed in{% if devs %} ({{ devs|map(attribute="device")|reject("equalto", "Device")|unique|join(', ') }}){% endif %}</div>{% endif %}</div>
       {% if u.id != me.id %}
       <form method="post" action="/site/users/{{ u.id }}/reset"><button class="quiet small">Password link</button></form>
       {% if u.totp_enabled %}<form method="post" action="/site/users/{{ u.id }}/2fa" data-confirm="Reset {{ u.username }}’s two-step sign-in? Do this only if you’re sure it’s really them asking."><button class="quiet small">Reset 2FA</button></form>{% endif %}
-      <form method="post" action="/site/users/{{ u.id }}/owner"><button class="quiet small">{{ 'Remove as owner' if u.is_owner else 'Make owner' }}</button></form>
-      <form method="post" action="/site/users/{{ u.id }}/delete" data-confirm="Delete the login {{ u.username }}? They’ll be removed from every profile."><button class="danger small">Delete</button></form>
+      {% if devs %}<form method="post" action="/site/users/{{ u.id }}/signout" data-confirm="Sign {{ u.username }} out on every phone and browser? They can sign straight back in with their password and code."><button class="quiet small">Sign out everywhere</button></form>{% endif %}
+      {% if u.is_owner %}
+      <form method="post" action="/site/users/{{ u.id }}/owner" data-confirm="Remove {{ u.username }} as an owner? They keep their households."><button class="quiet small">Remove as owner</button></form>
+      {% elif u.status == 'active' %}
+      <details class="more danger-zone">
+        <summary class="btn quiet small">Make owner</summary>
+        <form method="post" action="/site/users/{{ u.id }}/owner" class="pop">
+          <p class="small">{{ u.username }} becomes an owner as well as you: they can open this page, create and delete households, and manage every sign-in, including yours. They won’t see any household’s money unless they’re in it.</p>
+          <label><span>Type <strong>{{ u.username }}</strong> to confirm</span> <input name="confirm" autocomplete="off" required></label>
+          <button class="small">Make owner</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if not u.is_owner %}<form method="post" action="/site/users/{{ u.id }}/delete" data-confirm="Delete the login {{ u.username }}? They’ll be removed from every household."><button class="danger small">Delete</button></form>{% endif %}
       {% endif %}
     </div>
     {% endfor %}
   </div>
+</section>
+
+<section class="section">
+  <h2>Open invite and password links</h2>
+  {% if invites %}
+  <div class="list" style="margin-top:.75rem">
+    {% for i in invites %}
+    <div class="row"><div class="grow"><span class="title">{% if i.kind == 'reset' %}Password link{% else %}Invite to {{ names.get(i.profile_id, 'a household') }}{% endif %}</span>
+      <div class="muted small">{% if i.kind == 'join' %}{{ role_name(i.role) }}{% if i.note and i.note not in ('Admin', 'Viewer') %}, {{ i.note }}{% endif %}{% else %}{{ i.note }}{% endif %} · made by {{ usernames.get(i.created_by, 'someone') }} {{ i.created_at|ago }} · expires {{ i.expires_at|local_when }}</div></div>
+      <form method="post" action="/site/invites/{{ i.id }}/delete"><button class="quiet small">Revoke</button></form></div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted small">No links waiting to be used.</p>{% endif %}
+</section>
+
+<section class="section">
+  <h2>Admin log</h2>
+  <p class="muted small">Who created, deleted, invited and changed roles, and when. It never records money, accounts or transactions.</p>
+  {% include "_admin_log.html" %}
+  {% if log_count > log|length %}<p class="small"><a href="/site?log=all#log">Show all {{ log_count }}</a></p>{% endif %}
 </section>
 
 <section class="section narrow">

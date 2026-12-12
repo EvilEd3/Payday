@@ -6,6 +6,25 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.11.0
+
+- **Roles are now Owner, Admin and Viewer**: the owner runs the whole site, an admin runs one household, and a viewer
+  can look but not change anything (this used to say "read only"). Households and sign-ins explains each one.
+- **A page for each household**: click a household on Households and sign-ins to see its members, change each
+  person's role, add someone who already has a login, make an invite link as an admin or a viewer, revoke open
+  invites, rename it, or delete it.
+- **See whether households and sign-ins are used, privately**: each household shows when it was last active and last
+  synced with the bank; each sign-in shows when they last signed in, whether 2FA is on, and how many phones or
+  browsers are signed in. You never see a household's balances, accounts or transactions unless you're in it.
+  Anything unused for 60 days is tagged **Inactive**, with a Remove button beside an inactive household.
+- **Admin log**: who created or deleted households, invited people, changed roles, reset sign-ins and so on, and
+  when. It holds names and roles only, never money.
+- **Open links**: every invite and password link still waiting to be used is listed with its expiry and a Revoke
+  button.
+- **Sign out everywhere** for any sign-in, handy if a phone is lost.
+- **Safer owner changes**: **Make owner** adds another owner (you stay one) and now needs their name typed. An owner
+  can't be deleted until they're no longer an owner, and the last owner can't be removed.
+
 ## 1.10.0
 
 - **New bills start on their date**: when you add a bill, choose **It’s a new bill, starting on this date** and
