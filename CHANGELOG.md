@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.12.1
+
+- **Household pages show the household you clicked**: opening Manage on a household showed the name, rename and
+  delete for the household you were signed in to instead. They now show the one you picked.
+
 ## 1.12.0
 
 - **Roles are now Owner, Admin and Viewer**: the owner runs the whole site, an admin runs one household, and a viewer
