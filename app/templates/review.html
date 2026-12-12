@@ -30,7 +30,7 @@
   <article class="panel rv" id="p-{{ g.key }}">
     <header class="rv-head">
       <div class="grow">
-        <h2>{{ g.name }} {% if g.new %}<span class="chip due">New payee</span>{% endif %}</h2>
+        <h2>{{ g.label }} {% if g.new %}<span class="chip due">New payee</span>{% endif %}</h2>
         <p class="muted small">{{ g.txns|length }} transaction{{ 's' if g.txns|length != 1 }}{% if g.txns|length > 1 %}, {{ g.first|short }} to {{ g.last|short }}{% else %}, {{ g.last|nice }}{% endif %}.
           Filed as <strong>{{ g.guess }}</strong>.</p>
       </div>
@@ -40,7 +40,7 @@
     <form method="post" action="/review/file" class="rv-form">
       <input type="hidden" name="payee" value="{{ g.name }}">
       <label class="rv-cat">Category
-        <select name="category_id" aria-label="Category for {{ g.name }}">{{ category_options(cats, g.category_id) }}</select></label>
+        <select name="category_id" aria-label="Category for {{ g.label }}">{{ category_options(cats, g.category_id) }}</select></label>
       <div class="actions">
         <button name="always" value="true">Every time</button>
         <button class="quiet">Just these</button>

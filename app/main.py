@@ -33,7 +33,7 @@ from .auth import (COOKIE, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS, any_users, 
                    make_cookie, make_invite, make_pre_cookie, memberships, new_backup_codes, new_totp_secret, otpauth_uri,
                    password_problem, profile_admins, refresh_cookie, use_backup_code, user_from_cookie,
                    user_from_pre_cookie, verify_password)
-from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PendingTransaction, Profile, PushDevice,
+from .db import (Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PayeeName, PendingTransaction, Profile, PushDevice,
                  PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, get_setting,
                  init_db, set_setting, set_site_setting, site_engine, site_setting, use_profile)
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
@@ -1417,7 +1417,7 @@ def transactions(request: Request, offset: int = 0, category: int | None = None,
     if tag:
         txns = [t for t in txns if tag in split_tags(t.tags)]
     if search:
-        txns = [t for t in txns if matches_search(t, search, accounts, cat_map)]
+        txns = [t for t in txns if matches_search(t, search, accounts, cat_map, ctx.nicknames)]
     day_date = None
     if day:
         try:
@@ -1442,7 +1442,7 @@ def transactions(request: Request, offset: int = 0, category: int | None = None,
         "split_map": splits.parts_for(s, {t.id for t in txns if not hasattr(t, "split_of")}),
         "bills": {b.id: b for b in s.exec(select(Bill))}, "event_map": _event_map(s, {t.id for t in txns}),
         "accounts": accounts, "partners": partners, "view": view, "view_title": VIEW_TITLES.get(view, ""),
-        "day": day_date, "payee": payee, "search": search, "tag": tag, "all_time": all_time,
+        "day": day_date, "payee": payee, "payee_label": ctx.label(payee) if payee else "", "search": search, "tag": tag, "all_time": all_time,
         "pending": pending, "changed": request.query_params.get("changed", ""),
         "category": cat_map.get(category), "total": total, "found": found,
         "start": start, "end": end, "offset": offset, "page": "transactions"})
@@ -1486,7 +1486,7 @@ def split_tags(raw: str) -> list[str]:
     return [t.strip().lower() for t in raw.replace(";", ",").split(",") if t.strip()]
 
 
-def matches_search(t: Transaction, q: str, accounts: dict, cats: dict) -> bool:
+def matches_search(t: Transaction, q: str, accounts: dict, cats: dict, nicknames: dict | None = None) -> bool:
     """Text anywhere (description, payee, note, tags, account, category) or an amount like 45.50."""
     ql = q.lower().replace("$", "").replace(",", "")
     try:
@@ -1495,7 +1495,8 @@ def matches_search(t: Transaction, q: str, accounts: dict, cats: dict) -> bool:
     except ValueError:
         pass
     acc = accounts.get(t.account_id)
-    hay = " ".join([t.description, t.merchant, t.note, t.tags, payee_key(t),
+    key = payee_key(t)
+    hay = " ".join([t.description, t.merchant, t.note, t.tags, key, (nicknames or {}).get(key, ""),
                     acc.name if acc else "", cats[t.category_id].name if t.category_id in cats else "",
                     f"{abs(t.amount):.2f}"]).lower()
     return all(word in hay for word in ql.split())
@@ -1995,7 +1996,7 @@ def payees(request: Request, offset: int = 0, range: str = "period", q: str = ""
     txns = ctx.txns() if range == "all" else ctx.txns(start, end)
     groups = payee_groups(ctx, txns)
     if q:
-        groups = [g for g in groups if q.lower() in g["name"].lower()]
+        groups = [g for g in groups if q.lower() in f'{g["name"]} {g["label"]}'.lower()]
     return templates.TemplateResponse(request, "payees.html", {
         "groups": groups, "start": start, "end": end, "offset": offset, "range": range, "q": q,
         "total_out": sum(g["out"] for g in groups), "page": "payees"})
@@ -2009,7 +2010,31 @@ def payee(request: Request, name: str, s: Session = Depends(session)):
                  hrefs=[f"/transactions?offset={h['offset']}&payee={quote(name)}" for h in d["history"]],
                  show_values=not is_private())
     return templates.TemplateResponse(request, "payee_detail.html", {
-        "d": d, "chart": chart, "accounts": ctx.accounts, "cats": ctx.cats, "page": "payees"})
+        "d": d, "chart": chart, "accounts": ctx.accounts, "cats": ctx.cats, "page": "payees",
+        "renamed": request.query_params.get("renamed", "")})
+
+
+@app.post("/payees/nickname")
+def payee_nickname(name: str = Form(...), nickname: str = Form(""), clear: bool = Form(False),
+                   s: Session = Depends(session)):
+    """Give a payee a nickname that's easier to remember, or clear it to go back to the bank's name."""
+    name, nickname = name.strip(), "" if clear else " ".join(nickname.split())[:60]
+    if not name:
+        return back("/payees")
+    row = s.get(PayeeName, name)
+    was = row.nickname if row else ""
+    if nickname and nickname != name:
+        row = row or PayeeName(key=name, nickname=nickname)
+        row.nickname = nickname
+        s.add(row)
+    elif row:
+        s.delete(row)
+    s.commit()
+    now = nickname if nickname != name else ""
+    if now != was:
+        title = f"Payee renamed: {name} is now {now}" if now else f"Payee nickname cleared: {was} is {name} again"
+        activity.record(s, "change", title, url=f"/payees/detail?name={quote(name)}", commit=True)
+    return back(f"/payees/detail?name={quote(name)}&renamed={'1' if now else '0'}")
 
 
 # ---------- Summary ----------

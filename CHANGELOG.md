@@ -6,6 +6,16 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.11.0
+
+- **Nicknames for payees**: on a payee's page, choose **Give it a nickname** and type a name that's easier to
+  remember, such as "Mum and Dad loan". The nickname shows on Payees, Review, Summary, bill suggestions and the
+  payee's page, and searching Payees or Transactions finds it. The bank's own description stays on each transaction,
+  and **Use the bank's name** puts the automatic name back.
+- **Clearer automatic payee names**: names made from a bank's description no longer stop at a symbol or start with
+  "To" or "From", so "AP#24907898 TO E & C VAN ZYL LOAN PYMT" becomes "E & C Van" rather than "To E &". A few payees
+  named this way get a new automatic name, and a bill suggestion you dismissed for one of them may show again.
+
 ## 1.10.0
 
 - **New bills start on their date**: when you add a bill, choose **It’s a new bill, starting on this date** and

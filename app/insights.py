@@ -8,19 +8,39 @@ from datetime import date, timedelta
 from markupsafe import Markup, escape
 from sqlmodel import Session, select
 
-from .db import Account, Category, Transaction
+from .db import Account, Category, PayeeName, Transaction
 from .periods import get_cycle, pay_period
 from .text import nice_case
 
 PALETTE = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6", "--c7", "--c8"]
 
 
+_LEAD = {"to", "from"}  # "TO E & C VAN ZYL LOAN PYMT": who it's to matters, not the word "to"
+
+
 def payee_key(t: Transaction) -> str:
-    """Group name for a transaction: Akahu's merchant, else the description minus reference numbers."""
+    """Group name for a transaction: Akahu's merchant, else the first three words of the description, leaving
+    out reference numbers and a leading "to" or "from". Symbols such as "&" are kept but don't count as words,
+    so "TO E & C VAN ZYL" gives "E & C Van" rather than "To E &"."""
     if t.merchant:
         return t.merchant.strip()
     words = [w for w in re.split(r"\s+", t.description) if w and not any(ch.isdigit() for ch in w)]
-    return nice_case(" ".join(words[:3]) or t.description)
+    while len(words) > 1 and words[0].lower() in _LEAD:
+        words = words[1:]
+    kept, real = [], 0
+    for w in words:
+        if real == 3:
+            break
+        kept.append(w)
+        real += any(ch.isalpha() for ch in w)
+    while kept and not any(ch.isalpha() for ch in kept[-1]):
+        kept.pop()  # never end on a "&" or "-"
+    return nice_case(" ".join(kept) or t.description.strip())
+
+
+def nicknames(s: Session) -> dict[str, str]:
+    """{automatic payee name: the nickname you gave it}."""
+    return {p.key: p.nickname for p in s.exec(select(PayeeName)) if p.nickname.strip()}
 
 
 class Ctx:
@@ -32,6 +52,16 @@ class Ctx:
         self.cycle = get_cycle(session)
         self.cats = {c.id: c for c in session.exec(select(Category))}
         self.accounts = {a.id: a for a in session.exec(select(Account))}
+
+    @property
+    def nicknames(self) -> dict[str, str]:
+        if not hasattr(self, "_nicknames"):
+            self._nicknames = nicknames(self.s)
+        return self._nicknames
+
+    def label(self, key: str) -> str:
+        """How a payee is shown: your nickname for it, else its automatic name."""
+        return self.nicknames.get(key, key)
 
     def period(self, offset: int) -> tuple[date, date]:
         return pay_period(self.today, self.cycle, offset=offset)
@@ -72,8 +102,9 @@ def payee_groups(ctx: Ctx, txns: list[Transaction]) -> list[dict]:
             continue
         if ctx.kind(t) == "transfer":
             continue
-        g = groups.setdefault(payee_key(t), {"name": payee_key(t), "count": 0, "out": 0.0, "in": 0.0,
-                                             "last": t.date, "cats": defaultdict(int)})
+        key = payee_key(t)
+        g = groups.setdefault(key, {"name": key, "label": ctx.label(key), "count": 0, "out": 0.0, "in": 0.0,
+                                    "last": t.date, "cats": defaultdict(int)})
         g["count"] += 1
         g["out" if t.amount < 0 else "in"] += abs(t.amount)
         g["last"] = max(g["last"], t.date)
@@ -100,7 +131,8 @@ def payee_detail(ctx: Ctx, name: str) -> dict:
     months = max(((ctx.today - first).days / 30.4) if first else 1, 1)
     cur_start, cur_end = ctx.period(0)
     return {
-        "name": name, "txns": txns, "count": len(txns),
+        "name": name, "label": ctx.label(name), "nickname": ctx.nicknames.get(name, ""),
+        "txns": txns, "count": len(txns),
         "total_out": -sum(t.amount for t in spent), "total_in": sum(t.amount for t in txns if t.amount > 0),
         "avg": (-sum(t.amount for t in spent) / len(spent)) if spent else 0,
         "biggest": min(spent, key=lambda t: t.amount) if spent else None,
@@ -162,6 +194,7 @@ def period_summary(ctx: Ctx, offset: int) -> dict:
         "per_day": day_to_day / elapsed, "categories": cats, "daily": daily,
         "biggest": (big := min(purchases, key=lambda t: t.amount) if purchases else None),
         "biggest_payee": payee_key(big) if big else "",
+        "biggest_label": ctx.label(payee_key(big)) if big else "",
         "count": len(purchases), "payees": payees[:6],
         "tags": sorted(((k, v, n) for k, (v, n) in tags.items() if v > 0.004), key=lambda r: -r[1]),
         "most_visited": max(payees, key=lambda g: g["count"]) if payees else None,
@@ -365,7 +398,7 @@ def detect_subscriptions(ctx: "Ctx", bills: list, dismissed: set[str]) -> list[d
         last = txns[-1]
         if (ctx.today - last.date).days > hi * 2:
             continue  # looks stopped
-        found.append({"name": name, "amount": typical, "frequency": freq, "count": len(txns),
+        found.append({"name": name, "label": ctx.label(name), "amount": typical, "frequency": freq, "count": len(txns),
                       "last": last.date, "next": last.date + timedelta(days=gap), "txn_id": last.id,
                       "category": ctx.cat_name(last)})
     return sorted(found, key=lambda f: -f["amount"])
@@ -454,7 +487,9 @@ def review_groups(ctx: "Ctx") -> list[dict]:
     known = {payee_key(t) for t in ctx.s.exec(_select_all()) if t.id not in todo_ids}
     groups: dict[str, dict] = {}
     for t in todo:
-        g = groups.setdefault(payee_key(t), {"name": payee_key(t), "txns": [], "total": 0.0, "cats": defaultdict(int)})
+        key = payee_key(t)
+        g = groups.setdefault(key, {"name": key, "label": ctx.label(key), "txns": [], "total": 0.0,
+                                    "cats": defaultdict(int)})
         g["txns"].append(t)
         g["total"] += t.amount
         g["cats"][t.category_id] += 1

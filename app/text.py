@@ -5,6 +5,7 @@ import re
 _WORDS = {"a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "via", "my", "our",
           "new", "old", "pak", "n", "go", "bar", "pub", "fee", "pay", "day", "car", "box", "one", "two", "top",
           "big", "red", "tea", "bay", "st", "rd", "ave", "hot", "art",
+          "van", "von", "der", "den", "mac",
           "co", "ltd", "inc", "dd", "ap", "bus", "gym", "spa", "bed", "pet", "pets", "vet", "dr", "mt", "nth", "sth"}
 
 
