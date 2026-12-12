@@ -28,8 +28,8 @@
   <a class="kpi" href="/transactions?view=daytoday{{ o }}"><b>{{ c.per_day|money }}</b><span>Day-to-day spend a day</span>{{ change_note(chg.per_day) }}</a>
   <a class="kpi" href="/{{ '?offset=' ~ c.offset if c.offset else '' }}#bills"><b>{{ c.bills|money }}</b><span>Bills paid, {{ dash.paid|length }} of {{ dash.paid|length + dash.upcoming|length }} due</span></a>
   <div class="kpi"><b>{{ c.no_spend_days }}</b><span>No-spend day{{ 's' if c.no_spend_days != 1 }}</span></div>
-  {% if c.biggest %}<a class="kpi" href="/payees/detail?name={{ c.biggest_payee|urlencode }}"><b>{{ (-c.biggest.amount)|money }}</b><span>Biggest purchase, {{ c.biggest_payee }}</span></a>{% endif %}
-  {% if c.most_visited %}<a class="kpi" href="/payees/detail?name={{ c.most_visited.name|urlencode }}"><b>{{ c.most_visited.count }}×</b><span>Most visited, {{ c.most_visited.name }}</span></a>{% endif %}
+  {% if c.biggest %}<a class="kpi" href="/payees/detail?name={{ c.biggest_payee|urlencode }}"><b>{{ (-c.biggest.amount)|money }}</b><span>Biggest purchase, {{ c.biggest_label }}</span></a>{% endif %}
+  {% if c.most_visited %}<a class="kpi" href="/payees/detail?name={{ c.most_visited.name|urlencode }}"><b>{{ c.most_visited.count }}×</b><span>Most visited, {{ c.most_visited.label }}</span></a>{% endif %}
 </div>
 
 <div class="grid2 section">
@@ -102,7 +102,7 @@
       <thead><tr><th>Payee</th><th class="num">Visits</th><th class="num">Spent</th></tr></thead>
       <tbody>
       {% for g in c.payees %}
-      <tr><td><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.name }}</a></td><td class="num">{{ g.count }}</td><td class="num">{{ g.out|money }}</td></tr>
+      <tr><td><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.label }}</a></td><td class="num">{{ g.count }}</td><td class="num">{{ g.out|money }}</td></tr>
       {% else %}<tr><td colspan="3" class="muted">No spending yet.</td></tr>{% endfor %}
       </tbody>
     </table></div>
@@ -160,7 +160,7 @@
       <thead><tr><th>Payee</th><th class="num">Visits</th><th class="num">Spent</th></tr></thead>
       <tbody>
       {% for g in c.payees %}
-      <tr><td><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.name }}</a></td><td class="num">{{ g.count }}</td><td class="num">{{ g.out|money }}</td></tr>
+      <tr><td><a href="/payees/detail?name={{ g.name|urlencode }}">{{ g.label }}</a></td><td class="num">{{ g.count }}</td><td class="num">{{ g.out|money }}</td></tr>
       {% else %}<tr><td colspan="3" class="muted">No spending yet.</td></tr>{% endfor %}
       </tbody>
     </table></div>
