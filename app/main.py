@@ -3623,7 +3623,7 @@ def site_household(request: Request, profile_id: int, s: Session = Depends(site_
     h = next(r for r in _household_rows(s) if r["p"].id == profile_id)
     in_it = {u.id for u, _ in h["members"]}
     return templates.TemplateResponse(request, "site_household.html", {
-        "h": h, "prof": prof, "devices": _devices(s),
+        "h": h, "house": prof, "devices": _devices(s),
         "others": [u for u in s.exec(select(User).where(User.status == "active").order_by(User.username)) if u.id not in in_it],
         "invites": _open_invites(s, profile_id),
         "log": s.exec(select(AdminLog).where(AdminLog.profile_id == profile_id)

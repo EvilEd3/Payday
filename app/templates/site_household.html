@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{{ prof.name }} · Households and sign-ins · Payday{% endblock %}
+{% block title %}{{ house.name }} · Households and sign-ins · Payday{% endblock %}
 {% block content %}
 {% set me = request.state.user %}
 {% set notes = {'created': 'Household created.', 'invited': 'Invite link made.', 'saved': 'Saved.',
-  'added': who ~ ' added.', 'removed': who ~ ' removed from ' ~ prof.name ~ '.', 'revoked': 'Invite revoked. It no longer works.'} %}
+  'added': who ~ ' added.', 'removed': who ~ ' removed from ' ~ house.name ~ '.', 'revoked': 'Invite revoked. It no longer works.'} %}
 {% set bad = {'badconfirm': 'Type the household’s name exactly to delete it.', 'badname': 'Give the household a name.',
   'syncing': 'That household is syncing with the bank. Try again in a minute.',
   'lastadmin': who ~ ' is the only admin here. Make someone else admin first.'} %}
 <p class="small"><a href="/site">Households and sign-ins</a></p>
-<div class="pagehead"><div><h1>{{ prof.name }}</h1>
-  <p class="muted small" style="margin:.25rem 0 0">{% if prof.id in mine %}<span class="chip">you’re in it</span> {% endif %}{% if h.idle %}<span class="chip due">Inactive</span> {% endif %}Created {{ prof.created_at|dmy }}</p></div></div>
+<div class="pagehead"><div><h1>{{ house.name }}</h1>
+  <p class="muted small" style="margin:.25rem 0 0">{% if house.id in mine %}<span class="chip">you’re in it</span> {% endif %}{% if h.idle %}<span class="chip due">Inactive</span> {% endif %}Created {{ house.created_at|dmy }}</p></div></div>
 {% if msg in notes %}<p class="flash" role="status">{{ notes[msg] }}</p>{% elif msg in bad %}<p class="flash bad" role="alert">{{ bad[msg] }}</p>{% endif %}
 {% if link %}
 <div class="panel invite-link" role="status">
@@ -20,11 +20,11 @@
 {% endif %}
 
 <div class="usage-tiles">
-  <div class="panel"><span class="muted small">Last active</span><strong>{{ prof.last_active_at|ago|capitalize }}</strong></div>
+  <div class="panel"><span class="muted small">Last active</span><strong>{{ house.last_active_at|ago|capitalize }}</strong></div>
   <div class="panel"><span class="muted small">Last bank sync</span><strong>{{ (h.sync|ago|capitalize) if h.sync else 'Not yet' }}</strong></div>
   <div class="panel"><span class="muted small">Members</span><strong>{{ h.members|length }}</strong></div>
 </div>
-<p class="muted small">You see when {{ prof.name }} is used, not what’s in it: no balances, accounts or transactions{% if prof.id not in mine %} unless you join it{% endif %}.</p>
+<p class="muted small">You see when {{ house.name }} is used, not what’s in it: no balances, accounts or transactions{% if house.id not in mine %} unless you join it{% endif %}.</p>
 
 <section class="section">
   <h2>Members</h2>
@@ -40,7 +40,7 @@
         </select>
         <noscript><button class="quiet small">Save</button></noscript>
       </form>
-      <form method="post" action="/site/members/{{ m.id }}/delete" data-confirm="Remove {{ u.username }} from {{ prof.name }}? Their login and other households stay."><button class="danger small">Remove</button></form>
+      <form method="post" action="/site/members/{{ m.id }}/delete" data-confirm="Remove {{ u.username }} from {{ house.name }}? Their login and other households stay."><button class="danger small">Remove</button></form>
     </div>
     {% else %}<div class="row muted">Nobody yet. Add someone or send an invite link.</div>{% endfor %}
   </div>
@@ -50,16 +50,16 @@
 <section>
   <h2>Add someone who has a login</h2>
   {% if others %}
-  <form method="post" action="/site/profiles/{{ prof.id }}/members" class="panel fields top">
+  <form method="post" action="/site/profiles/{{ house.id }}/members" class="panel fields top">
     <label>Who <select name="user_id">{% for u in others %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}</select></label>
     <label>As <select name="role"><option value="viewer">Viewer (look only)</option><option value="admin">Admin (change everything)</option></select></label>
-    <div class="wide"><button>Add to {{ prof.name }}</button></div>
+    <div class="wide"><button>Add to {{ house.name }}</button></div>
   </form>
-  {% else %}<p class="panel muted small">Everyone with a login is already in {{ prof.name }}. Send an invite link for someone new.</p>{% endif %}
+  {% else %}<p class="panel muted small">Everyone with a login is already in {{ house.name }}. Send an invite link for someone new.</p>{% endif %}
 </section>
 <section>
   <h2>Invite someone new</h2>
-  <form method="post" action="/site/profiles/{{ prof.id }}/invite" class="panel fields top">
+  <form method="post" action="/site/profiles/{{ house.id }}/invite" class="panel fields top">
     <label>Who it’s for <input name="note" maxlength="60" placeholder="e.g. Sarah"></label>
     <label>As <select name="role"><option value="admin">Admin (change everything)</option><option value="viewer">Viewer (look only)</option></select></label>
     <div class="wide"><button>Make an invite link</button></div>
@@ -74,7 +74,7 @@
     {% for i in invites %}
     <div class="row"><div class="grow"><span class="title">{{ i.note if i.note and i.note not in ('Admin', 'Viewer') else 'Invite' }}</span>
       <div class="muted small">{{ role_name(i.role) }} · made {{ i.created_at|ago }} · expires {{ i.expires_at|local_when }}</div></div>
-      <form method="post" action="/site/invites/{{ i.id }}/delete"><input type="hidden" name="back_to" value="{{ prof.id }}"><button class="quiet small">Revoke</button></form></div>
+      <form method="post" action="/site/invites/{{ i.id }}/delete"><input type="hidden" name="back_to" value="{{ house.id }}"><button class="quiet small">Revoke</button></form></div>
     {% endfor %}
   </div>
 </section>
@@ -88,16 +88,16 @@
 <div class="grid2 section">
 <section>
   <h2>Rename</h2>
-  <form method="post" action="/site/profiles/{{ prof.id }}/rename" class="panel fields top">
-    <label>Name <input name="name" value="{{ prof.name }}" maxlength="60" required></label>
+  <form method="post" action="/site/profiles/{{ house.id }}/rename" class="panel fields top">
+    <label>Name <input name="name" value="{{ house.name }}" maxlength="60" required></label>
     <div><button class="quiet">Save</button></div>
   </form>
 </section>
 <section>
   <h2>Delete</h2>
-  <form method="post" action="/site/profiles/{{ prof.id }}/delete" class="panel fields top">
-    <p class="wide small" style="margin:0">Deletes {{ prof.name }} and all its data, for everyone in it. Their logins stay. This can’t be undone.</p>
-    <label class="wide"><span>Type <strong>{{ prof.name }}</strong> to confirm</span> <input name="confirm" autocomplete="off" required></label>
+  <form method="post" action="/site/profiles/{{ house.id }}/delete" class="panel fields top">
+    <p class="wide small" style="margin:0">Deletes {{ house.name }} and all its data, for everyone in it. Their logins stay. This can’t be undone.</p>
+    <label class="wide"><span>Type <strong>{{ house.name }}</strong> to confirm</span> <input name="confirm" autocomplete="off" required></label>
     <div class="wide"><button class="danger">Delete for good</button></div>
   </form>
 </section>

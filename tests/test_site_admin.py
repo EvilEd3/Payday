@@ -88,6 +88,8 @@ def test_household_page_manages_members_and_logs_it(client):
     assert _fresh(Membership, mid).role == "viewer"
     page = client.get(f"/site/households/{p.id}").text
     assert "alexflat" in page and "Viewer" in page and "Changed role" in page
+    # the page is about the household clicked, not the one the owner is signed in to
+    assert "<h1>Test Flat</h1>" in page and 'value="Test Flat"' in page and "Boss home</h1>" not in page
     client.post(f"/site/members/{mid}/delete", follow_redirects=False)
     assert _fresh(Membership, mid) is None
     with Session(site_engine) as s:
