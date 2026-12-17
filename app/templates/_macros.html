@@ -61,3 +61,8 @@
     <select {% if form %}form="{{ form }}"{% endif %} name="account_id"><option value="">Any account</option>
       {% for a in accounts %}<option value="{{ a.id }}" {% if r and r.account_id == a.id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
 {% endmacro %}
+
+{# Skip one due date of a bill, or undo that. next = the page to come back to. #}
+{% macro skip_form(bill, due, next, undo=False, label='') %}<form method="post" action="/bills/{{ bill.id }}/skip" class="skipform admin-only">
+  <input type="hidden" name="due" value="{{ due.isoformat() }}"><input type="hidden" name="next" value="{{ next }}">{% if undo %}<input type="hidden" name="undo" value="1">{% endif %}
+  <button class="skipbtn" aria-label="{{ ('Undo skipping ' if undo else 'Skip ') ~ bill.name ~ ', due ' ~ due|nice }}">{{ label or ('Undo' if undo else 'Skip') }}</button></form>{% endmacro %}

@@ -4,7 +4,7 @@
 {% block content %}
 {% set p = prefill or {} %}
 {% set ns = namespace(paid=0, due=0, late=0) %}
-{% for b in bills if b.active %}{% for o in status[b.id] %}{% if o.txn or o.pending %}{% set ns.paid = ns.paid + 1 %}{% elif o.due < today %}{% set ns.late = ns.late + 1 %}{% else %}{% set ns.due = ns.due + 1 %}{% endif %}{% endfor %}{% endfor %}
+{% for b in bills if b.active %}{% for o in status[b.id] %}{% if o.txn or o.pending %}{% set ns.paid = ns.paid + 1 %}{% elif o.skipped %}{% elif o.due < today %}{% set ns.late = ns.late + 1 %}{% else %}{% set ns.due = ns.due + 1 %}{% endif %}{% endfor %}{% endfor %}
 
 <div class="pagehead">
   <div>
@@ -26,6 +26,7 @@
       {% for o in status[b.id] %}
         {% if o.txn %}<span class="chip paid">Paid {{ o.txn.date|short }}</span>
         {% elif o.pending %}<span class="chip pend" title="{{ o.pending.description }}">Pending {{ o.pending.date|short }}</span>
+        {% elif o.skipped %}<span class="chip skip">Skipped {{ o.due|short }}</span>
         {% elif o.due < today %}<span class="chip late">Not seen, due {{ o.due|short }}</span>
         {% else %}<span class="chip due">Due {{ o.due|nice }}</span>{% endif %}
       {% else %}<span class="muted">Not due</span>{% endfor %}</td>

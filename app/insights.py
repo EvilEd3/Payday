@@ -427,15 +427,16 @@ def category_averages(ctx: "Ctx", offset: int = 0, bills: bool = True) -> dict[i
 def bills_due_by_category(ctx: "Ctx", offset: int = 0) -> dict[int, float]:
     """What your bills expect to take from each category in the pay period at offset, from their schedules.
     A bill without a category of its own is filed under Bills, as the categoriser does."""
-    from .bills import occurrences  # local import keeps this module's imports small
+    from .bills import occurrences, skipped_dates  # local import keeps this module's imports small
     from .db import Bill
     start, end = ctx.period(offset)
     bills_cat = next((cid for cid, c in ctx.cats.items() if c.name == "Bills"), None)
     out: dict[int, float] = defaultdict(float)
+    skips = skipped_dates(ctx.s)
     for b in ctx.s.exec(select(Bill).where(Bill.active == True)):  # noqa: E712
         cid = b.category_id or bills_cat
         if cid is not None:
-            out[cid] += b.amount * len(occurrences(b, start, end))
+            out[cid] += b.amount * sum(1 for d in occurrences(b, start, end) if (b.id, d) not in skips)
     return out
 
 

@@ -6,6 +6,16 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.13.0
+
+- **Skip a bill for one payment**: when a bill won't come out this time (a paused subscription, school holidays, a
+  free month), press **Skip** beside it on the Overview or a forecast pay, or **Skip this one** under **Coming up** on
+  the bill's page. That one due date is left out of bills to come, the forecast, spending money, account and
+  category figures, and reminders. The bill carries on as usual afterwards. A skipped bill stays in the list,
+  greyed out and crossed through, with an **Undo** button; the calendar shows it as a dashed, crossed-out chip.
+  A date already showing as missed can be skipped from the bill's page too. If a payment comes through anyway it's
+  still linked as paid. Skips and undos are noted in the activity log.
+
 ## 1.12.1
 
 - **Household pages show the household you clicked**: opening Manage on a household showed the name, rename and

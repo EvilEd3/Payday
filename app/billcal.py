@@ -57,18 +57,24 @@ def build_calendar(session: Session, today: date, view: str = "pay", offset: int
         for _ in range(7):
             inside = start <= d < end
             items = by_day.get(d, []) if inside else []
-            days.append({"date": d, "inside": inside, "bills": items, "total": sum(e["amount"] for e in items),
+            counted = [e for e in items if e["status"] != "skipped"]
+            days.append({"date": d, "inside": inside, "bills": items, "total": sum(e["amount"] for e in counted),
                          "today": d == today, "payday": d in paydays and not cycle.calendar})
             d += timedelta(days=1)
         weeks.append({"days": days, "total": sum(x["total"] for x in days)})
 
     totals = {k: 0.0 for k in ("paid", "pending", "due", "missed")}
     for e in entries:
-        totals[e["status"]] += e["amount"]
+        if e["status"] != "skipped":  # shown on its day, but not counted
+            totals[e["status"]] += e["amount"]
     totals["all"] = sum(totals.values())
+    skipped = [e for e in entries if e["status"] == "skipped"]
+    totals["skipped"] = sum(e["amount"] for e in skipped)
 
     per_bill: dict[int, dict] = {}
     for e in entries:
+        if e["status"] == "skipped":
+            continue
         row = per_bill.setdefault(e["bill"].id, {"bill": e["bill"], "count": 0, "paid": 0.0, "due": 0.0,
                                                  "missed": 0.0, "total": 0.0, "dates": []})
         row["count"] += 1

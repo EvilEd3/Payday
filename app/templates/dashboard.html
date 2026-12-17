@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import period_nav %}
+{% from "_macros.html" import period_nav, skip_form %}
 {% macro sync_text(d, bd) -%}
 {% if d.last_sync %}Synced {{ d.last_sync }}{% if bd %}, bank data from {{ bd.when|freshness }}{% if bd.behind %} ({% for b in bd.behind %}{{ b.name }} from {{ b.when|freshness }}{{ ', ' if not loop.last }}{% endfor %}){% endif %}{% endif %}. {{ d.last_sync_status }}{% else %}Not synced with your bank yet.{% endif %}
 {%- endmacro %}
@@ -156,17 +156,25 @@
     <dl class="billsums">
       <div class="paid"><dt>Paid</dt><dd>{{ (d.bills_paid - d.bills_pending)|money }}</dd></div>
       <div class="pend"><dt>Pending</dt><dd>{{ d.bills_pending|money }}</dd></div>
-      <div class="due"><dt>{{ 'Missed' if d.is_past else 'To come' }}</dt><dd>{{ d.to_come|money }}</dd>{% if overdue and not d.is_past %}<small>{{ overdue|money }} overdue</small>{% endif %}</div>
+      <div class="due"><dt>{{ 'Missed' if d.is_past else 'To come' }}</dt><dd>{{ d.to_come|money }}</dd>{% if overdue and not d.is_past %}<small>{{ overdue|money }} overdue</small>{% elif d.skipped %}<small class="skipnote">{{ d.skipped_total|money }} skipped</small>{% endif %}</div>
       <div class="all"><dt>All bills</dt><dd>{{ d.bills_total|money }}</dd></div>
     </dl>
-    {% if d.upcoming %}
+    {% set here = '/' ~ ('?offset=' ~ d.offset if d.offset else '') ~ '#bills' %}
+    {% if d.upcoming or d.skipped %}
     <ul class="billrows">
       {% for u in d.upcoming %}
       {% set days = (u.due - d.today).days %}
       <li class="{{ 'late' if u.overdue else 'due' }}">
         <span class="when"><b>{{ u.due.day }}</b>{{ u.due.strftime('%b') }}</span>
         <a href="/bills/{{ u.bill.id }}" class="what">{{ u.bill.name }}<small>{% if u.overdue %}No payment seen, was due {{ u.due|nice }}{% elif days == 0 %}Due today{% elif days == 1 %}Due tomorrow, {{ u.due|nice }}{% else %}Due {{ u.due|nice }}, in {{ days }} days{% endif %}</small></a>
-        <span class="amt">{{ u.bill.amount|money }}</span>
+        <span class="amt">{{ u.bill.amount|money }}{{ skip_form(u.bill, u.due, here) }}</span>
+      </li>
+      {% endfor %}
+      {% for k in d.skipped %}
+      <li class="skipped">
+        <span class="when"><b>{{ k.due.day }}</b>{{ k.due.strftime('%b') }}</span>
+        <a href="/bills/{{ k.bill.id }}" class="what">{{ k.bill.name }}<small>Skipped for {{ k.due.strftime('%B') }}, not counted {{ pay }}</small></a>
+        <span class="amt"><s>{{ k.bill.amount|money }}</s>{{ skip_form(k.bill, k.due, here, undo=True) }}</span>
       </li>
       {% endfor %}
     </ul>

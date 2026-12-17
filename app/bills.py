@@ -8,7 +8,7 @@ import regex
 from dateutil.relativedelta import relativedelta
 from sqlmodel import Session, select
 
-from .db import Bill, Transaction
+from .db import Bill, BillSkip, Transaction
 from .text import nice_case
 
 APPROX_DAYS = {"weekly": 7, "fortnightly": 14, "monthly": 30, "quarterly": 91, "yearly": 365}
@@ -98,6 +98,12 @@ def occurrences(bill: Bill, start: date, end: date) -> list[date]:
             return out
         if d >= start:
             out.append(d)
+
+
+def skipped_dates(session: Session, bill_id: int | None = None) -> set[tuple[int, date]]:
+    """The (bill id, due date) pairs you've chosen to skip, for one bill or all of them."""
+    q = select(BillSkip) if bill_id is None else select(BillSkip).where(BillSkip.bill_id == bill_id)
+    return {(k.bill_id, k.due_date) for k in session.exec(q)}
 
 
 def bill_matches(bill: Bill, text: str, paid_amount: float) -> bool:

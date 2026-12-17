@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from sqlmodel import Session, select
 
-from .bills import match_pending, occurrences
+from .bills import match_pending, occurrences, skipped_dates
 from .db import Account, Bill, Category, PendingTransaction, Transaction, get_setting
 from .insights import Ctx, category_limits
 from .periods import get_cycle, pay_period
@@ -123,13 +123,16 @@ def bill_schedule(session: Session, start: date, end: date, today: date, paused:
     """Every bill due in [start, end), in date order, as {"bill", "due", "txn", "pending", "status", "amount"}.
 
     status is "paid", "pending" (the bank hasn't settled the payment yet), "due" (today or later, nothing seen
-    yet) or "missed" (past its date with no payment seen). amount is what was paid, else the bill's usual amount.
+    yet), "missed" (past its date with no payment seen) or "skipped" (you've said it won't be paid this time, and
+    nothing has come through for it). amount is what was paid, else the bill's usual amount. Skipped entries are
+    listed so pages can show them, but they mustn't be counted.
     paused=True also lists paused bills' payments in the range, so history still shows what went out."""
     q = select(Bill) if paused else select(Bill).where(Bill.active == True)  # noqa: E712
     bills = session.exec(q.order_by(Bill.id)).all()
     links = {(t.bill_id, t.bill_due_date): t for t in
              session.exec(select(Transaction).where(Transaction.bill_id != None))}  # noqa: E711
     pend = match_pending(session)  # bill payments the bank hasn't settled yet
+    skips = skipped_dates(session)
     out = []
     for b in bills:
         for d in occurrences(b, start, end):
@@ -137,7 +140,8 @@ def bill_schedule(session: Session, start: date, end: date, today: date, paused:
             if not b.active and not t:
                 continue  # a paused bill shows only what was actually paid
             txn = t or p
-            status = "paid" if t else "pending" if p else ("missed" if d < today else "due")
+            status = ("paid" if t else "pending" if p else "skipped" if (b.id, d) in skips
+                      else "missed" if d < today else "due")
             out.append({"bill": b, "due": d, "txn": txn, "pending": bool(p and not t), "status": status,
                         "amount": -txn.amount if txn else b.amount})
     out.sort(key=lambda e: (e["due"], e["bill"].name.lower()))
@@ -242,13 +246,16 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     income = sum(t.amount for t in txns if t.amount > 0 and kind(t) == "income")
 
     data_start = history_start(session, today)  # don't flag bills from before your history begins
-    upcoming, paid = [], []
+    upcoming, paid, skipped = [], [], []
     for e in bill_schedule(session, max(start, data_start), payday, today):
-        if e["txn"]:
+        if e["status"] == "skipped":
+            skipped.append({"bill": e["bill"], "due": e["due"]})
+        elif e["txn"]:
             paid.append({"bill": e["bill"], "due": e["due"], "txn": e["txn"], "pending": e["pending"]})
         else:
             upcoming.append({"bill": e["bill"], "due": e["due"], "overdue": is_past or e["due"] < today})
     upcoming.sort(key=lambda x: x["due"])
+    skipped_total = sum(k["bill"].amount for k in skipped)
     paid.sort(key=lambda x: x["due"])
     to_come = sum(u["bill"].amount for u in upcoming)
     bills_paid = sum(-p["txn"].amount for p in paid)
@@ -295,6 +302,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     return dict(
         calendar=cycle.calendar, frequency=cycle.frequency,
         today=today, start=start, payday=payday, offset=offset, is_past=is_past,
+        skipped=skipped, skipped_total=skipped_total,
         days_left=days_left, period_days=period_days, weekends=weekends, weekend_days=weekend_days,
         balance=balance, balances=balances, buffer=buffer, income=income,
         to_come=to_come, bills_paid=bills_paid, bills_pending=bills_pending, free=free,
@@ -411,8 +419,9 @@ def forecast_pay(session: Session, today: date, offset: int, plan: dict | None =
     plan = plan or _plan(session, today)
     start, payday = pay_period(today, plan["cycle"], offset=offset)
     income, source = expected_pay(start, plan["usual"], plan["changes"], plan["overrides"])
-    bills = [{"bill": e["bill"], "due": e["due"], "amount": e["bill"].amount}
-             for e in bill_schedule(session, start, payday, today)]
+    sched = bill_schedule(session, start, payday, today)
+    bills = [{"bill": e["bill"], "due": e["due"], "amount": e["bill"].amount} for e in sched if e["status"] != "skipped"]
+    skipped = [{"bill": e["bill"], "due": e["due"], "amount": e["bill"].amount} for e in sched if e["status"] == "skipped"]
     goals = [{"goal": g["goal"], "amount": g["per_pay"]} for g in plan["goals"] if g["goal"].target_date >= start]
     evs = [{"event": st["event"], "amount": st["share"]} for st in plan["events"] if st["event"].date >= start]
     bills_total = sum(b["amount"] for b in bills)
@@ -423,7 +432,7 @@ def forecast_pay(session: Session, today: date, offset: int, plan: dict | None =
     rates = day_rates(max(spending, 0), start, payday, plan["weight"])
     weekend = [d for d in (start + timedelta(n) for n in range(days)) if d.weekday() >= 5]
     return dict(offset=offset, start=start, payday=payday, days=days, income=income, income_source=source,
-                bills=bills, bills_total=bills_total, goals=goals, goals_total=goals_total, events=evs,
+                bills=bills, skipped=skipped, skipped_total=sum(k["amount"] for k in skipped), bills_total=bills_total, goals=goals, goals_total=goals_total, events=evs,
                 events_total=events_total, spending=spending, per_day=spending / days if days else 0,
                 weekends=len({d.isocalendar()[:2] for d in weekend}), weekend_days=len(weekend), **rates)
 
