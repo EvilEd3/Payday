@@ -106,6 +106,7 @@ def test_skip_and_undo_from_the_bill_page(client):
         assert skipped_dates(s, bid) == {(bid, due)}
     page = client.get(f"/bills/{bid}").text
     assert "Undo skip" in page and "Skipped, nothing expected this time" in page
+    assert 'data-confirm="Skip Swimming due' in page  # skipping asks first; undoing doesn't
     # a date that isn't one of the bill's due dates is ignored
     client.post(f"/bills/{bid}/skip", data={"due": (due + timedelta(days=1)).isoformat()}, headers=HEADERS)
     client.post(f"/bills/{bid}/skip", data={"due": due.isoformat(), "undo": "1"}, headers=HEADERS)
