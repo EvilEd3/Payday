@@ -25,7 +25,8 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, delete as sql_delete, select
 
 from . import activity, akahu, data, history, mailer, mortgage, splits, themes, vault
-from .bills import APPROX_DAYS, match_pending, nearest_unpaid_due, occurrences, suggest_bill, valid_pattern
+from .bills import (APPROX_DAYS, match_pending, nearest_unpaid_due, occurrences, skipped_dates, suggest_bill,
+                    valid_pattern)
 from .categorise import (categorise, rule_matches, find_partner, get_or_create_category, learn, link_transfer,
                          pair_transfers, recategorise_all)
 from .auth import _sign as auth_sign
@@ -34,7 +35,7 @@ from .auth import (COOKIE, IDLE_HOURS, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS,
                    make_cookie, make_invite, make_pre_cookie, memberships, new_backup_codes, new_totp_secret, otpauth_uri,
                    password_problem, profile_admins, refresh_cookie, use_backup_code, user_from_cookie,
                    user_from_pre_cookie, verify_password)
-from .db import (AdminLog, SignIn, Account, Activity, Bill, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PayeeName, PendingTransaction, Profile, PushDevice,
+from .db import (AdminLog, SignIn, Account, Activity, Bill, BillSkip, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PayeeName, PendingTransaction, Profile, PushDevice,
                  PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, engine_for, get_setting,
                  init_db, set_setting, set_site_setting, site_engine, site_setting, use_profile)
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
@@ -1857,8 +1858,9 @@ def bills_page(request: Request, from_txn: str | None = None, s: Session = Depen
     links = {(t.bill_id, t.bill_due_date): t for t in
              s.exec(select(Transaction).where(Transaction.bill_id != None))}  # noqa: E711
     pend = match_pending(s, bills)
-    status = {b.id: [{"due": d, "txn": links.get((b.id, d)), "pending": pend.get((b.id, d))}
-                     for d in occurrences(b, start, end)] for b in bills}
+    skips = skipped_dates(s)
+    status = {b.id: [{"due": d, "txn": links.get((b.id, d)), "pending": pend.get((b.id, d)),
+                      "skipped": (b.id, d) in skips} for d in occurrences(b, start, end)] for b in bills}
     ctx = Ctx(s, today())
     dismissed = set(json.loads(get_setting(s, "dismissed_subscriptions") or "[]"))
     suggestions = detect_subscriptions(ctx, bills, dismissed)
@@ -1947,12 +1949,16 @@ def bill_detail(request: Request, bill_id: int, s: Session = Depends(session)):
     t0 = today()
     first = s.exec(select(Transaction).order_by(Transaction.date)).first()
     since = max(t0 - timedelta(days=365), first.date if first else t0)
+    skips = {d for _, d in skipped_dates(s, bill_id)}
     past_year = occurrences(bill, since, t0 + timedelta(days=1))
-    missed = [d for d in past_year if d not in paid_dates]
-    upcoming = occurrences(bill, t0 + timedelta(days=1), t0 + timedelta(days=400))[:4]
+    missed = [d for d in past_year if d not in paid_dates and d not in skips]
+    ahead = occurrences(bill, t0 + timedelta(days=1), t0 + timedelta(days=400))
+    upcoming = ahead[:4]  # the next few due dates, skipped ones included so you can undo them
+    next_due = next((d for d in ahead if d not in skips), None)
     amounts = [-t.amount for t in linked]
     return templates.TemplateResponse(request, "bill_detail.html", {
         "bill": bill, "linked": linked, "missed": missed[-6:], "upcoming": upcoming, "pending": pending,
+        "skips": skips, "next_due": next_due,
         "avg": sum(amounts) / len(amounts) if amounts else 0,
         "accounts": {a.id: a for a in s.exec(select(Account))}, "pay_accounts": _pay_accounts(s),
         "cats": s.exec(select(Category).order_by(Category.name)).all(),
@@ -1990,9 +1996,33 @@ def edit_bill(bill_id: int, name: str = Form(...), amount: float = Form(...),
         t.bill_due_date = nearest_unpaid_due(s, bill, t)
         s.add(t)
         s.flush()
+    for k in s.exec(select(BillSkip).where(BillSkip.bill_id == bill_id)):  # its dates may have moved
+        if k.due_date not in occurrences(bill, k.due_date, k.due_date + timedelta(days=1)):
+            s.delete(k)
     s.commit()
     recategorise_all(s, f"The bill {bill.name} was changed.")
     return back(f"/bills/{bill_id}")
+
+
+@app.post("/bills/{bill_id}/skip")
+def skip_bill(bill_id: int, due: date = Form(...), undo: bool = Form(False), next: str = Form(""),
+              s: Session = Depends(session)):
+    """Skip one due date of a bill (it won't be paid this time), or undo that. The bill carries on as usual."""
+    bill = s.get(Bill, bill_id)
+    if not bill or due not in occurrences(bill, due, due + timedelta(days=1)):
+        return back(_safe_next(next) if next else f"/bills/{bill_id}")
+    have = s.exec(select(BillSkip).where(BillSkip.bill_id == bill_id, BillSkip.due_date == due)).first()
+    when = f"{due.day} {due.strftime('%B %Y')}"
+    if undo and have:
+        s.delete(have)
+        activity.record(s, "change", f"Bill no longer skipped: {bill.name}", [f"Due {when} is expected again"],
+                        amount=-bill.amount, url=f"/bills/{bill.id}")
+    elif not undo and not have:
+        s.add(BillSkip(bill_id=bill_id, due_date=due))
+        activity.record(s, "change", f"Bill skipped: {bill.name}", [f"Not expected {when}", "Later due dates are unchanged"],
+                        amount=-bill.amount, url=f"/bills/{bill.id}")
+    s.commit()
+    return back(_safe_next(next) if next else f"/bills/{bill_id}")
 
 
 @app.post("/bills/{bill_id}/delete")
@@ -2002,6 +2032,8 @@ def delete_bill(bill_id: int, s: Session = Depends(session)):
         for t in s.exec(select(Transaction).where(Transaction.bill_id == bill_id)):
             t.bill_id = t.bill_due_date = None
             s.add(t)
+        for k in s.exec(select(BillSkip).where(BillSkip.bill_id == bill_id)):
+            s.delete(k)
         s.delete(bill)
         activity.record(s, "change", f"Bill deleted: {bill.name}", [f"{activity.money(bill.amount)} {bill.frequency}"],
                         url="/bills")
@@ -3101,7 +3133,7 @@ def _account_bills(s: Session, acc: Account) -> dict:
     start, end = period_of(s, now)
     sched = [r for r in bill_schedule(s, start, end, now) if r["bill"].id in {b.id for b in mine}]
     paid = {(t.bill_id, t.bill_due_date) for t in s.exec(select(Transaction).where(Transaction.bill_id != None))}  # noqa: E711
-    pend = set(match_pending(s, mine))
+    pend = set(match_pending(s, mine)) | skipped_dates(s)  # skipped dates aren't coming either
     rows = []
     for b in mine:
         last = s.exec(select(Transaction).where(Transaction.bill_id == b.id)

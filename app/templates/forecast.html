@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import period_nav %}
+{% from "_macros.html" import period_nav, skip_form %}
 {# A pay still to come, planned rather than measured. Built by forecast.build_forecast. #}
 {% block content %}
 {% set pay = 'month' if d.calendar else 'pay' %}{% set Pay = 'Month' if d.calendar else 'Pay' %}
@@ -67,17 +67,23 @@
   {# ---------- bills ---------- #}
   <section class="block" id="bills">
     <header><h2><a class="hlink" href="/bills">Bills due this {{ pay }}</a></h2><span class="small"><a href="/calendar?offset={{ d.offset }}">Calendar</a> · <a href="/bills">All bills</a></span></header>
-    {% if d.bills %}
+    {% if d.bills or d.skipped %}
+    {% set here = '/?offset=' ~ d.offset ~ '#bills' %}
     <dl class="billsums">
-      <div class="due"><dt>Due</dt><dd>{{ d.bills_total|money }}</dd></div>
+      <div class="due"><dt>Due</dt><dd>{{ d.bills_total|money }}</dd>{% if d.skipped %}<small class="skipnote">{{ d.skipped_total|money }} skipped</small>{% endif %}</div>
       <div class="all"><dt>Bills</dt><dd>{{ d.bills|length }}</dd></div>
-      <div class="all"><dt>Biggest</dt><dd>{{ (d.bills|map(attribute='amount')|max)|money }}</dd></div>
+      <div class="all"><dt>Biggest</dt><dd>{{ ((d.bills|map(attribute='amount')|max) or 0)|money }}</dd></div>
     </dl>
     <ul class="billrows">
       {% for b in d.bills %}
       <li class="due"><span class="when"><b>{{ b.due.day }}</b>{{ b.due.strftime('%b') }}</span>
         <a href="/bills/{{ b.bill.id }}" class="what">{{ b.bill.name }}<small>Due {{ b.due|nice }}</small></a>
-        <span class="amt">{{ b.amount|money }}</span></li>
+        <span class="amt">{{ b.amount|money }}{{ skip_form(b.bill, b.due, here) }}</span></li>
+      {% endfor %}
+      {% for k in d.skipped %}
+      <li class="skipped"><span class="when"><b>{{ k.due.day }}</b>{{ k.due.strftime('%b') }}</span>
+        <a href="/bills/{{ k.bill.id }}" class="what">{{ k.bill.name }}<small>Skipped for {{ k.due.strftime('%B') }}, not counted</small></a>
+        <span class="amt"><s>{{ k.amount|money }}</s>{{ skip_form(k.bill, k.due, here, undo=True) }}</span></li>
       {% endfor %}
     </ul>
     <p class="foot small muted">Each bill at its usual amount. <a href="/calendar?offset={{ d.offset }}">See them on the calendar</a></p>

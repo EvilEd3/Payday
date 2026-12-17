@@ -33,7 +33,7 @@
 
 <dl class="billsums calsums">
   <div class="paid"><dt>Paid</dt><dd>{{ (t.paid + t.pending)|money }}</dd><small class="muted">{{ c.counts.paid + c.counts.pending }} bill{{ 's' if c.counts.paid + c.counts.pending != 1 }}{% if t.pending %}, {{ t.pending|money }} pending{% endif %}</small></div>
-  <div class="due"><dt>To come</dt><dd>{{ t.due|money }}</dd><small class="muted">{{ c.counts.due }} bill{{ 's' if c.counts.due != 1 }}</small></div>
+  <div class="due"><dt>To come</dt><dd>{{ t.due|money }}</dd><small class="muted">{{ c.counts.due }} bill{{ 's' if c.counts.due != 1 }}{% if c.counts.skipped %}, {{ c.counts.skipped }} skipped{% endif %}</small></div>
   <div class="late"><dt>Missed</dt><dd>{{ t.missed|money }}</dd><small class="{{ 'neg' if c.counts.missed else 'muted' }}">{{ c.counts.missed }} with no payment seen</small></div>
   <div class="all"><dt>All bills</dt><dd>{{ t.all|money }}</dd><small class="muted">this {{ unit }}</small></div>
 </dl>
@@ -53,9 +53,9 @@
       </div>
       {% if day.bills %}<div class="cbs">
       {% for e in day.bills %}
-      <a class="cb {{ e.status }}" href="/bills/{{ e.bill.id }}" title="{{ e.bill.name }}: {{ {'paid': 'paid ' ~ (e.txn.date|short if e.txn else ''), 'pending': 'pending', 'due': 'to come', 'missed': 'no payment seen'}[e.status] }}">
+      <a class="cb {{ e.status }}" href="/bills/{{ e.bill.id }}" title="{{ e.bill.name }}: {{ {'paid': 'paid ' ~ (e.txn.date|short if e.txn else ''), 'pending': 'pending', 'due': 'to come', 'missed': 'no payment seen', 'skipped': 'skipped this time, not counted'}[e.status] }}">
         <span>{{ e.bill.name }}</span><b>{{ e.amount|money }}</b>
-        <span class="sr-only">{{ {'paid': ', paid', 'pending': ', pending', 'due': ', to come', 'missed': ', no payment seen'}[e.status] }}</span>
+        <span class="sr-only">{{ {'paid': ', paid', 'pending': ', pending', 'due': ', to come', 'missed': ', no payment seen', 'skipped': ', skipped'}[e.status] }}</span>
       </a>
       {% endfor %}
       {% if day.bills|length > 1 %}<span class="ct">{{ day.total|money }}</span>{% endif %}
@@ -66,7 +66,7 @@
     {% endfor %}
   </ol>
   <ul class="callegend" aria-label="Key">
-    <li><i class="paid"></i>Paid</li><li><i class="pending"></i>Pending</li><li><i class="due"></i>To come</li><li><i class="missed"></i>No payment seen</li>
+    <li><i class="paid"></i>Paid</li><li><i class="pending"></i>Pending</li><li><i class="due"></i>To come</li><li><i class="missed"></i>No payment seen</li>{% if c.counts.skipped %}<li><i class="skipped"></i>Skipped</li>{% endif %}
   </ul>
 </section>
 

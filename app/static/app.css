@@ -397,6 +397,17 @@ a.hlink:hover::after, a.hlink:focus-visible::after { opacity: .85; transform: tr
 .billrows li.paid .amt, .billrows li.pend .amt { color: var(--muted); font-weight: 500; }
 .billrows li.paid .what small::before { content: "✓ "; color: var(--bush); }
 .billrows li.pend .when { outline: 1px dashed var(--bush); outline-offset: -1px; }
+.billrows li.skipped .when { background: var(--sunk); } .billrows li.skipped .when b { color: var(--muted); }
+.billrows li.skipped .what { color: var(--muted); }
+.billrows li.skipped .amt { color: var(--muted); font-weight: 500; }
+.billrows .amt .skipform { display: block; text-align: right; }
+.skipbtn { font: inherit; font-size: .75rem; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line);
+  border-radius: 99px; padding: .1rem .6rem; margin-top: .2rem; cursor: pointer; min-height: 0; min-width: 0; height: auto; line-height: 1.4; box-shadow: none; }
+.skipbtn:hover { color: var(--ink); border-color: var(--muted); }
+.skiprow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .5rem; }
+.skiprow .skipbtn { margin-top: 0; }
+.billsums small.skipnote { color: var(--muted); }
+.chip.skip { color: var(--muted); background: transparent; border: 1px dashed var(--line); }
 .catrows { display: grid; gap: .1rem; }
 .catrows li { display: grid; grid-template-columns: minmax(7rem, 14rem) minmax(0, 1fr) auto; grid-template-areas: "name bar amt" "name note note"; gap: .1rem 1rem; align-items: center; padding: .4rem 0; }
 @media (max-width: 560px) { .catrows li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amt" "bar bar" "note note"; } }
@@ -1097,6 +1108,8 @@ input.tiny { width: 4.5rem; }
 .cb.paid > span:first-child::before { content: "✓ "; color: var(--bush); opacity: 1; font-weight: 700; }
 .cb.pending { background: var(--bush-soft); color: var(--bush); outline: 1px dashed var(--bush); outline-offset: -1px; }
 .cb.missed { background: var(--rata-soft); color: var(--rata); }
+.cb.skipped { background: transparent; color: var(--muted); outline: 1px dashed var(--line); outline-offset: -1px; }
+.cb.skipped > span:first-child, .cb.skipped b { text-decoration: line-through; }
 .cd .cbs { display: flex; flex-direction: column; gap: .3rem; flex: 1; }
 .cd .ct { margin-top: auto; text-align: right; font-size: .72rem; font-weight: 700; color: var(--muted); padding-top: .1rem; }
 .cw { display: grid; align-content: center; justify-items: end; text-align: right; padding: .3rem .4rem; border-radius: 12px; background: var(--sunk); min-width: 0; }
@@ -1109,6 +1122,7 @@ input.tiny { width: 4.5rem; }
 .callegend i.paid { background: var(--bush-soft); box-shadow: inset 0 0 0 1px var(--bush); }
 .callegend i.pending { background: var(--bush-soft); box-shadow: none; outline: 1px dashed var(--bush); outline-offset: -1px; }
 .callegend i.missed { background: var(--rata-soft); box-shadow: inset 0 0 0 1px var(--rata); }
+.callegend i.skipped { background: transparent; box-shadow: none; outline: 1px dashed var(--muted); outline-offset: -1px; }
 .calbills { margin-top: 1rem; }
 .calbilltable td:first-child a { font-weight: 600; text-decoration: none; }
 .calbilltable th:first-child, .calbilltable td:first-child { padding-left: 0; }

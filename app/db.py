@@ -215,6 +215,14 @@ class Bill(SQLModel, table=True):
     starts_on: Optional[Date] = None  # a new bill: nothing is due before this. None = it's been running all along
 
 
+class BillSkip(SQLModel, table=True):
+    """One due date of a bill that won't be paid this time (skipped for the month). Nothing counts it: not the
+    bills to come, the forecast, notifications or limits. A payment that matches it anyway still links as paid."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    bill_id: int = Field(index=True)
+    due_date: Date
+
+
 class Transaction(SQLModel, table=True):
     id: str = Field(primary_key=True)  # Akahu trans_... id
     account_id: str = Field(index=True)
