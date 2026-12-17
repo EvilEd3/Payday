@@ -58,6 +58,7 @@ def test_parts_that_no_longer_add_up_are_ignored(session):
 
 
 def test_split_form_saves_and_unsplit_clears(client):
+    from app import main
     from app.db import use_profile
     from sqlmodel import Session
     from test_security import _signed_in, _user
@@ -65,7 +66,8 @@ def test_split_form_saves_and_unsplit_clears(client):
     _signed_in(client, user)
     pid = user.last_profile_id or 1
     with use_profile(pid) as eng, Session(eng) as s:
-        s.add(Transaction(id="w1", account_id="x", date=TODAY, description="KMART", amount=-100))
+        # dated today, not TODAY: the Transactions page shows the pay period you're in now
+        s.add(Transaction(id="w1", account_id="x", date=main.today(), description="KMART", amount=-100))
         food, house = _cat(s, "Food"), _cat(s, "Household")
         s.commit()
         fid, hid = food.id, house.id
