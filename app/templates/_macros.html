@@ -63,6 +63,6 @@
 {% endmacro %}
 
 {# Skip one due date of a bill, or undo that. next = the page to come back to. #}
-{% macro skip_form(bill, due, next, undo=False, label='') %}<form method="post" action="/bills/{{ bill.id }}/skip" class="skipform admin-only">
+{% macro skip_form(bill, due, next, undo=False, label='') %}<form method="post" action="/bills/{{ bill.id }}/skip" class="skipform admin-only"{% if not undo %} data-confirm="Skip {{ bill.name }} due {{ due|nice }}? It won’t be counted this time, and the bill carries on as usual after it. You can undo this."{% endif %}>
   <input type="hidden" name="due" value="{{ due.isoformat() }}"><input type="hidden" name="next" value="{{ next }}">{% if undo %}<input type="hidden" name="undo" value="1">{% endif %}
   <button class="skipbtn" aria-label="{{ ('Undo skipping ' if undo else 'Skip ') ~ bill.name ~ ', due ' ~ due|nice }}">{{ label or ('Undo' if undo else 'Skip') }}</button></form>{% endmacro %}

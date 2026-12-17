@@ -6,6 +6,11 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.13.1
+
+- **Skipping a bill asks first**: pressing **Skip** now asks you to confirm, so a stray tap doesn't drop a bill from
+  your plan. **Undo** still works straight away.
+
 ## 1.13.0
 
 - **Skip a bill for one payment**: when a bill won't come out this time (a paused subscription, school holidays, a
