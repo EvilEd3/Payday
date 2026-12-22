@@ -48,7 +48,7 @@
   <div class="acc-side">
   <section class="block" id="sync">
     {% set conn_bad = acc.bank_status and acc.bank_status != 'ACTIVE' %}
-    <header><h2>Bank sync</h2>{% if acc is stale %}<span class="chip late">Behind</span>{% else %}<span class="chip paid">Up to date</span>{% endif %}</header>
+    <header><h2>Bank sync</h2>{% if acc is gone %}<span class="chip late">No longer listed</span>{% elif acc is stale %}<span class="chip late">Behind</span>{% else %}<span class="chip paid">Up to date</span>{% endif %}</header>
     <dl class="acc-facts">
       <div><dt>Connection</dt><dd class="{{ 'neg' if conn_bad }}">{% if conn_bad %}Needs attention at <a href="https://my.akahu.nz" rel="noopener">my.akahu.nz</a>{% elif acc.bank_status %}Connected through Akahu{% else %}Not reported yet{% endif %}</dd></div>
       <div><dt>Transactions</dt><dd class="{{ 'neg' if acc is stale }}">From the bank {{ acc.refreshed_txns|freshness }}</dd></div>
@@ -61,7 +61,7 @@
   <section class="block" id="counts">
     <header><h2>What it counts towards</h2>{% if counts_msg == 'saved' %}<span class="small pos" role="status">Saved</span>{% endif %}</header>
     <dl class="acc-facts">
-      <div><dt>Balance</dt><dd>{% if acc.in_budget %}Counts as money you can spend{% else %}Not counted in money you can spend{% endif %}</dd></div>
+      <div><dt>Balance</dt><dd>{% if acc is gone %}Not counted: Akahu no longer lists this account{% elif acc.in_budget %}Counts as money you can spend{% else %}Not counted in money you can spend{% endif %}</dd></div>
       <div><dt>Spending</dt><dd>{% if acc.count_spending %}Its income and spending are part of your budget{% else %}Left out of your budget{% endif %}</dd></div>
       <div><dt>Net worth</dt><dd>Always counted{% if owed %}, as money owed{% endif %}. <a href="/networth">See net worth</a></dd></div>
     </dl>

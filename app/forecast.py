@@ -3,8 +3,8 @@ from datetime import date, timedelta
 
 from sqlmodel import Session, select
 
-from .bills import match_pending, occurrences, skipped_dates
-from .db import Account, Bill, Category, PendingTransaction, Transaction, get_setting
+from .bills import match_pending, matches_pattern, occurrences, skipped_dates
+from .db import Account, Bill, Category, PendingTransaction, Transaction, get_setting, is_gone
 from .insights import Ctx, category_limits
 from .periods import get_cycle, pay_period
 from .splits import expand
@@ -90,7 +90,7 @@ def account_forecast(session: Session, upcoming: list[dict], accounts: list[Acco
             by_acc[acc].append((max(u["due"], today), u["bill"]))
     out = {}
     for a in accounts:
-        if a.type in OWED_TYPES or a.id not in by_acc:
+        if a.type in OWED_TYPES or a.id not in by_acc or is_gone(a):
             continue
         bal = balances.get(a.id, 0.0)
         low, low_date = bal, today
@@ -146,6 +146,35 @@ def bill_schedule(session: Session, start: date, end: date, today: date, paused:
                         "amount": -txn.amount if txn else b.amount})
     out.sort(key=lambda e: (e["due"], e["bill"].name.lower()))
     return out
+
+
+CARRY_DAYS = 14  # an unpaid bill carries into the next pay for at least this long after its date
+
+
+def carried_bills(session: Session, today: date) -> list[dict]:
+    """Bills from the last pay that still haven't been paid (or skipped). They're owed out of this pay's money, so
+    they mustn't drop out of the bills to come just because payday came round.
+
+    Only a bill's latest date before this pay counts, and only if no later one has been paid: a weekly bill you've
+    paid since is far more likely to have a payment Payday couldn't match than to be weeks behind. The same goes for one with
+    a payment to the right payee around its date, whose amount was too different to be matched (a power bill, say)."""
+    cycle = get_cycle(session)
+    start, _ = pay_period(today, cycle)
+    since = min(pay_period(today, cycle, offset=-1)[0], start - timedelta(days=CARRY_DAYS))
+    since = max(since, history_start(session, today))
+    before = {e["bill"].id: e for e in bill_schedule(session, since, start, today)}  # in date order: the latest wins
+    paid_since = {t.bill_id for t in session.exec(select(Transaction).where(Transaction.bill_due_date >= start))}
+    paid_since |= {bill_id for bill_id, due in match_pending(session) if due >= start}
+    out = [e for e in before.values() if e["status"] == "missed" and e["bill"].id not in paid_since]
+    if not out:
+        return out
+    unmatched = session.exec(select(Transaction).where(Transaction.date >= since - timedelta(days=31),
+                                                       Transaction.amount < 0, Transaction.bill_id == None)).all()  # noqa: E711
+
+    def likely_paid(e: dict) -> bool:
+        return any(abs((t.date - e["due"]).days) <= e["bill"].window_days
+                   and matches_pattern(e["bill"].match_pattern, f"{t.description} {t.merchant}") for t in unmatched)
+    return [e for e in out if not likely_paid(e)]
 
 
 def weekends_left(today: date, payday: date) -> tuple[int, int]:
@@ -235,7 +264,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     all_accounts = session.exec(select(Account).order_by(Account.in_budget.desc(), Account.name)).all()
     acc_map = {a.id: a for a in all_accounts}
     balances = {a.id: account_balance(session, a) for a in all_accounts}
-    balance = sum(balances[a.id] for a in all_accounts if a.in_budget)
+    balance = sum(balances[a.id] for a in all_accounts if a.in_budget and not is_gone(a))
 
     cats = {c.id: c for c in session.exec(select(Category))}
     kind = lambda t: cats[t.category_id].kind if t.category_id in cats else "expense"  # noqa: E731
@@ -247,7 +276,8 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
 
     data_start = history_start(session, today)  # don't flag bills from before your history begins
     upcoming, paid, skipped = [], [], []
-    for e in bill_schedule(session, max(start, data_start), payday, today):
+    carried = [] if is_past else carried_bills(session, today)
+    for e in carried + bill_schedule(session, max(start, data_start), payday, today):
         if e["status"] == "skipped":
             skipped.append({"bill": e["bill"], "due": e["due"]})
         elif e["txn"]:
@@ -264,7 +294,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     # Pay-period budget: this pay's income minus every bill due this period.
     # Day-to-day = spending (net of refunds) not linked to a bill, from accounts set to count spending.
     bills_total = to_come + bills_paid
-    from .goals import all_goals, budget_for_goals
+    from .goals import all_goals, budget_for_goals, still_to_set_aside
     goals = all_goals(session, today, balances)
     goals_total = 0.0 if is_past else budget_for_goals(goals)  # set aside for goals, like a bill
     from . import events
@@ -283,8 +313,12 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
     day_to_day += pending_total
     plan_left = budget - day_to_day  # what this pay's plan leaves: income less bills, set-asides and spending
     # While the pay is running, "Left" is what's really in the accounts that count towards the budget once
-    # the bills still to come are paid. A past pay has no balance to go by, so it keeps the plan's figure.
-    budget_left = plan_left if is_past else balance - to_come
+    # the bills still to come are paid and what this pay sets aside for goals and events is kept back (only the part
+    # not yet moved to savings or spent on the event). A past pay has no balance to go by, so it keeps the plan's figure.
+    goals_left = 0.0 if is_past else still_to_set_aside(goals)
+    events_left = 0.0 if is_past else sum(max(st["share"] - st["spent_in"], 0) for st in event_list if not st["past"])
+    set_aside = goals_left + events_left
+    budget_left = plan_left if is_past else balance - to_come - set_aside
     planned_per_day = budget / period_days if period_days else 0
     days_gone = period_days - days_left
     free = balance - to_come - buffer
@@ -311,7 +345,7 @@ def build_dashboard(session: Session, today: date, offset: int = 0) -> dict:
         bills_total=bills_total, goals=goals, goals_total=goals_total,
         events=[st for st in event_list if not st["event"].done and not st["past"]], events_now=events_now,
         events_total=events_total, events_spent=events_spent, budget=budget, day_to_day=day_to_day, budget_left=budget_left, plan_left=plan_left,
-        planned_per_day=planned_per_day,
+        goals_left=goals_left, events_left=events_left, set_aside=set_aside, planned_per_day=planned_per_day,
         budget_per_day=budget_left / days_left if days_left else 0,
         avg_per_day=day_to_day / period_days if period_days else 0,
         pace=planned_per_day * days_gone - day_to_day,

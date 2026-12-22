@@ -174,9 +174,18 @@ class Account(SQLModel, table=True):
     opening_balance: Optional[float] = None  # if set, balance = this + transactions since opening_date
     opening_date: Optional[Date] = None
     updated_at: Optional[datetime] = None
-    bank_status: str = ""  # Akahu's ACTIVE / INACTIVE for the bank connection
+    bank_status: str = ""  # Akahu's ACTIVE / INACTIVE for the bank connection, or GONE (see below)
     refreshed_txns: str = ""  # when Akahu last fetched this account's transactions from the bank (ISO, UTC)
     refreshed_balance: str = ""  # ... and its balance
+
+
+GONE = "GONE"  # bank_status of an account Akahu no longer lists: closed, or not shared any more
+
+
+def is_gone(acc: Account) -> bool:
+    """Akahu no longer lists this account, so the balance we hold is out of date and mustn't be counted.
+    Its transactions and your settings for it stay, and it counts again if Akahu lists it again."""
+    return acc.bank_status == GONE
 
 
 class Category(SQLModel, table=True):
@@ -465,6 +474,8 @@ class Goal(SQLModel, table=True):
     start_amount: float = 0  # with an account: only the balance above this counts
     manual_saved: float = 0  # without an account: what's been put aside so far
     budget_it: bool = False  # take the per-pay amount out of the spending money, like a bill
+    pay_added: float = 0  # without an account: how much was added during the pay starting on pay_from
+    pay_from: Optional[Date] = None
     created: Optional[Date] = None
     done: bool = False
 
@@ -564,6 +575,7 @@ NEW_COLUMNS = {  # added to profile databases after the first release
                 ("bank_status", "VARCHAR NOT NULL DEFAULT ''"), ("refreshed_txns", "VARCHAR NOT NULL DEFAULT ''"),
                 ("refreshed_balance", "VARCHAR NOT NULL DEFAULT ''")],
     "bill": [("account_id", "VARCHAR"), ("starts_on", "DATE")],
+    "goal": [("pay_added", "FLOAT NOT NULL DEFAULT 0"), ("pay_from", "DATE")],
     "loan": [("kind", "VARCHAR NOT NULL DEFAULT 'home'"), ("frequency", "VARCHAR NOT NULL DEFAULT 'monthly'"),
              ("repay_date", "DATE"), ("repayment", "FLOAT"), ("term_months", "INTEGER"),
              ("early_fee", "FLOAT NOT NULL DEFAULT 0"), ("count_asset", "BOOLEAN NOT NULL DEFAULT 1"),

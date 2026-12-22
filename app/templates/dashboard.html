@@ -6,6 +6,7 @@
 {% block content %}
 {% set until = 'until the 1st' if d.calendar else 'until payday' %}{% set pay = 'this month' if d.calendar else 'this pay' %}
 {% set q = '&offset=' ~ d.offset if d.is_past else '' %}
+{% set aside = 'goals and events' if d.goals_left > 0.004 and d.events_left > 0.004 else ('goals' if d.goals_left > 0.004 else 'events') %}
 {% set rc = review_count() %}
 {% if rc and not d.is_past %}
 <a class="notice" href="/review">
@@ -112,7 +113,7 @@
         <span>{% if d.week_to_payday %}{{ 'to the end of the month' if d.calendar else 'until payday, ' ~ d.payday|nice }}{% else %}this week, {{ d.today|nice }} to {{ d.week_end|nice }}{% endif %}</span>
       </div>
     </div>
-    <p class="pc-note">{{ d.budget_left|money }} is left in your counted accounts after the {{ d.to_come|money }} of bills still to come.
+    <p class="pc-note">{{ d.budget_left|money }} is left in your counted accounts after the {{ d.to_come|money }} of bills still to come{% if d.set_aside > 0.004 %} and {{ d.set_aside|money }} set aside for {{ aside }}{% endif %}.
       {% if weighted %}{% set pct = ((d.weekend_weight - 1)|abs * 100)|round|int %}{% set more = 'more' if d.weekend_weight > 1 else 'less' %}{% if d.day_rate == 'spending' %}Saturdays and Sundays get {{ more }} because you usually spend about {{ pct }}% {{ more }} on them.{% else %}Saturdays and Sundays get {{ pct }}% {{ more }}, as set in <a href="/settings?tab=pay#day-rate">Settings</a>.{% endif %}{% endif %}
       {% if d.stretch_amount is not none %}{{ d.stretch_start|nice }} to {{ d.stretch_end|nice }} then has {{ d.stretch_amount|money }} {{ 'until the 1st' if d.calendar else 'until payday, ' ~ d.payday|long }}.{% elif weighted and not d.calendar %}Payday is {{ d.payday|long }}.{% endif %}
       {% if d.pace >= 0 %}You’re {{ d.pace|money }} under pace.{% else %}You’re {{ (-d.pace)|money }} over pace.{% endif %}</p>
@@ -120,8 +121,8 @@
     <p class="pc-alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>Day rate below zero: {{ d.budget_per_day|money }} a day</p>
     <h1 id="headline" class="pc-figure over">{{ (-d.budget_left)|money }}</h1>
     <p class="pc-say">over {{ pay }}’s budget</p>
-    <p class="pc-note">Your counted accounts hold less than the {{ d.to_come|money }} of bills still to come, so there’s nothing to spend day to day.
-      Move money in, or push back a bill, to get back above zero. Payday is {{ d.payday|long }}.</p>
+    <p class="pc-note">Your counted accounts hold less than the {{ d.to_come|money }} of bills still to come{% if d.set_aside > 0.004 %} and the {{ d.set_aside|money }} set aside for {{ aside }}{% endif %}, so there’s nothing to spend day to day.
+      Move money in, {% if d.set_aside > 0.004 %}set less aside{% else %}or push back a bill{% endif %}{{ ', or push back a bill,' if d.set_aside > 0.004 else ',' }} to get back above zero. Payday is {{ d.payday|long }}.</p>
   {% endif %}
 
   {% if d.income > 0 %}
@@ -226,6 +227,8 @@
       <tr class="total"><td>Left by this pay’s plan</td><td class="num {{ 'pos' if d.plan_left >= 0 else 'neg' }}">{{ d.plan_left|money }}</td></tr>
       <tr><td>In your counted accounts</td><td class="num">{{ d.balance|money }}</td></tr>
       <tr><td>Bills still to come</td><td class="num">−{{ d.to_come|money }}</td></tr>
+      {% if d.goals_left > 0.004 %}<tr><td><a href="/goals">Goals, still to put aside</a></td><td class="num">−{{ d.goals_left|money }}</td></tr>{% endif %}
+      {% if d.events_left > 0.004 %}<tr><td><a href="/events">Events, still set aside</a></td><td class="num">−{{ d.events_left|money }}</td></tr>{% endif %}
       <tr class="total"><td>{{ 'Left this month' if d.calendar else 'Left until payday' }}</td><td class="num {{ 'pos' if d.budget_left >= 0 else 'neg' }}">{{ d.budget_left|money }}</td></tr>
       <tr><td>÷ Days left, including today</td><td class="num">{{ d.days_left }}</td></tr>
       <tr class="total"><td>A day</td><td class="num {{ 'pos' if d.budget_per_day >= 0 else 'neg' }}">{{ d.budget_per_day|money }}</td></tr>
@@ -262,8 +265,8 @@
     <ul class="accrows">
       {% for a in d.all_accounts %}
       {% set bal = d.balances[a.id] %}
-      <li class="{{ '' if a.in_budget else 'off' }}">
-        <a href="/accounts/{{ a.id }}">{{ a.name }}<small>{{ a.institution }}{% if not a.in_budget %}{{ ', ' if a.institution }}not counted{% endif %}{% if a is stale %}<span class="neg">{{ ', ' if a.institution or not a.in_budget }}bank data from {{ a.refreshed_txns|freshness }}</span>{% endif %}</small>
+      <li class="{{ '' if a.in_budget and a is not gone else 'off' }}">
+        <a href="/accounts/{{ a.id }}">{{ a.name }}<small>{{ a.institution }}{% if a is gone %}{{ ', ' if a.institution }}no longer listed by Akahu, not counted{% elif not a.in_budget %}{{ ', ' if a.institution }}not counted{% endif %}{% if a is stale %}<span class="neg">{{ ', ' if a.institution or not a.in_budget }}bank data from {{ a.refreshed_txns|freshness }}</span>{% endif %}</small>
           {% set f = d.forecast.get(a.id) %}{% if f %}<small class="{{ 'neg' if f.short }}">{{ f.end|money }} after {{ f.bills|length }} bill{{ 's' if f.bills|length != 1 }} to come{% if f.short %}, short on {{ f.low_date|nice }}{% endif %}</small>{% endif %}</a>
         <span class="amt {{ 'neg' if bal < 0 }}">{{ bal|money }}</span>
       </li>

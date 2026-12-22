@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from sqlmodel import Session, select
 
-from .db import Account, BalanceSnapshot, Loan, LoanEntry, PropertyValue, Transaction
+from .db import Account, BalanceSnapshot, Loan, LoanEntry, PropertyValue, Transaction, is_gone
 from .forecast import OWED_TYPES, account_balance, bank_balance
 from .mortgage import ASSETS, asset_points, value_on
 
@@ -53,6 +53,8 @@ def build(s: Session, today: date, months: int = 12) -> dict:
         snaps[r.account_id].append((r.date, r.balance))
 
     def balance_on(acc: Account, d: date) -> float:
+        if is_gone(acc) and (d >= today or not acc.updated_at or d > acc.updated_at.date()):
+            return 0.0  # closed or no longer shared: its last balance only stands for the days up to then
         if d >= today:
             return now[acc.id]
         own = snaps.get(acc.id, [])
@@ -93,6 +95,8 @@ def build(s: Session, today: date, months: int = 12) -> dict:
 
     assets, debts = [], []
     for a in accounts:
+        if is_gone(a):
+            continue
         row = {"name": a.name, "detail": a.institution, "amount": now[a.id], "href": f"/accounts/{a.id}?from=networth"}
         (debts if a.type in OWED_TYPES or now[a.id] < 0 else assets).append(row)
     for item in loans:

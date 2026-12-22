@@ -94,6 +94,13 @@ def clear_links(session: Session, txn_id: str) -> None:
         session.delete(lk)
 
 
+def move_links(session: Session, old_id: str, new_id: str) -> None:
+    for lk in session.exec(select(EventLink).where(EventLink.txn_id == old_id)):
+        lk.txn_id = new_id
+        session.add(lk)
+    session.flush()
+
+
 def refresh_ticks(session: Session, item_ids) -> None:
     """An item with a purchase linked to it is bought."""
     for iid in {i for i in item_ids if i}:

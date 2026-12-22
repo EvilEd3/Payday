@@ -99,7 +99,8 @@ def find(s: Session, today: date, now: datetime) -> list[dict]:
         out.append(dict(kind="payday", key=f"pay:{d['start']}", url="/",
                         title="Your pay has landed",
                         body=f"{_money(d['income'])} in. That’s {_money(max(d['budget_per_day'], 0))} a day until "
-                             f"{'the 1st' if cal else _day(d['payday'])}, after bills."))
+                             f"{'the 1st' if cal else _day(d['payday'])}, after bills"
+                             f"{' and what’s set aside' if d['set_aside'] > 0.004 else ''}."))
 
     # an account that won't cover the bills coming out of it before payday
     names = {a.id: a.name for a in d["all_accounts"]}
