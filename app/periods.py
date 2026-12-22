@@ -43,7 +43,8 @@ def _add_months(y: int, m: int, n: int) -> tuple[int, int]:
 
 
 def _monthly(today: date, day: int, adjust: str, offset: int) -> tuple[date, date]:
-    y, m = today.year, today.month
+    # Start from next month's: a payday on the 1st or 2nd can move back into the month before, and be today already.
+    y, m = _add_months(today.year, today.month, 1)
     while payday_in_month(y, m, day, adjust) > today:
         y, m = _add_months(y, m, -1)
     y, m = _add_months(y, m, offset)

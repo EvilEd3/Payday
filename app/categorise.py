@@ -19,13 +19,27 @@ def get_or_create_category(session: Session, name: str, kind: str = "expense") -
     return cat
 
 
+WHOLE_WORD = 3  # a learned payee this short or shorter only matches whole words
+
+
+def whole_word(rule: Rule) -> bool:
+    """A learned payee called "Z" mustn't claim "Pizza Hut". Longer ones, and your own rules, match anywhere."""
+    return rule.source == "learned" and len(rule.pattern) <= WHOLE_WORD
+
+
+def _whole_words(pattern: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(pattern)}(?!\w)", text, re.IGNORECASE) is not None
+
+
 def rule_matches(rule: Rule, txn) -> bool:
     """Every condition that's set must match."""
     if not (rule.pattern or rule.direction != "any" or rule.min_amount is not None
             or rule.max_amount is not None or rule.account_id):
         return False  # an empty rule matches nothing
-    if rule.pattern and not matches_pattern(rule.pattern, f"{txn.description} {txn.merchant}"):
-        return False
+    if rule.pattern:
+        text = f"{txn.description} {txn.merchant}"
+        if not (_whole_words(rule.pattern, text) if whole_word(rule) else matches_pattern(rule.pattern, text)):
+            return False
     if rule.direction == "out" and txn.amount >= 0 or rule.direction == "in" and txn.amount <= 0:
         return False
     size = abs(txn.amount)

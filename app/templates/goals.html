@@ -56,7 +56,7 @@
     {% endif %}
     <div><dt>At this rate</dt><dd>{% if st.projected %}{{ st.projected|long }}{% else %}<span class="muted">Too early to tell</span>{% endif %}</dd></div>
   </dl>
-  {% if g.budget_it %}<p class="small muted goalnote">{% if st.per_pay %}{{ st.per_pay|money }} is set aside from this {{ pay }}’s spending money.{% else %}Add a target date to set money aside each {{ pay }}.{% endif %}</p>{% endif %}
+  {% if g.budget_it %}<p class="small muted goalnote">{% if st.overdue %}Nothing is set aside now its date has passed. Choose a new date to carry on.{% elif st.per_pay %}{{ st.pay_share|money }} is set aside from this {{ pay }}’s spending money{% if st.pay_added > 0.004 %}, and {{ st.pay_added|money }} has been put in so far{% endif %}.{% else %}Add a target date to set money aside each {{ pay }}.{% endif %}</p>{% endif %}
   {% endif %}
 
   <div class="goalactions admin-only">

@@ -22,9 +22,9 @@
     <ul class="accrows">
       {% for a in g.rows %}
       {% set bal = balances[a.id] %}{% set f = forecast.get(a.id) %}
-      <li class="{{ '' if a.in_budget else 'off' }}">
+      <li class="{{ '' if a.in_budget and a is not gone else 'off' }}">
         <a href="/accounts/{{ a.id }}">{{ a.name }}
-          <small>{% if a.nickname and a.bank_name and a.bank_name != a.nickname %}{{ a.bank_name }}, {% endif %}{{ a.institution }}{{ ', ' if a.institution }}{{ a.type|acctype }}{% if not a.in_budget %}. Balance not counted{% endif %}{% if not a.count_spending %}. Spending left out of the budget{% endif %}</small>
+          <small>{% if a.nickname and a.bank_name and a.bank_name != a.nickname %}{{ a.bank_name }}, {% endif %}{{ a.institution }}{{ ', ' if a.institution }}{{ a.type|acctype }}{% if a is gone %}. No longer listed by Akahu, so its balance isn’t counted{% elif not a.in_budget %}. Balance not counted{% endif %}{% if not a.count_spending %}. Spending left out of the budget{% endif %}</small>
           {% if a is stale %}<small class="neg">{% if a.bank_status and a.bank_status != 'ACTIVE' %}The bank connection needs attention{% else %}Bank data from {{ a.refreshed_txns|freshness }}{% endif %}</small>{% endif %}
           {% if f %}<small class="{{ 'neg' if f.short }}">{{ f.end|money }} after {{ f.bills|length }} bill{{ 's' if f.bills|length != 1 }} to come{% if f.short %}, short on {{ f.low_date|nice }}{% endif %}</small>{% endif %}</a>
         <span class="amt {{ 'neg' if bal < 0 }}">{{ bal|money }}</span>

@@ -6,6 +6,27 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.14.0
+
+- **Left takes off goals and events**: the Overview's Left, and the amount a day that comes from it, now hold back what
+  this pay sets aside for goals marked "Budget for this" and for events, as well as the bills still to come. Moving the
+  money to savings, or buying something for the event, doesn't take it off twice. An event's leftover money is
+  yours again once its date passes, and a goal past its date sets nothing aside until you give it a new one.
+- **Unpaid bills stay on the list after payday**: a bill from your last pay that still hasn't been paid is kept in Bills
+  to come, marked overdue, instead of dropping off. Press **Skip** if it isn't owed.
+  One that was probably paid isn't carried over: a later date has been paid, or a payment to the same payee came out
+  around then for a different amount.
+- **Nothing missed after a bank outage**: each account now catches up from where its own bank got to. Before, a bank
+  that was stuck while another kept working could lose transactions, and an account added later only got about 10
+  days of history. The first sync after updating looks back 120 days to fill any gaps.
+- **Corrected transactions keep their bill and event**: when the bank replaces a payment with a new copy, the bill it
+  paid stays paid and a purchase stays with its event. Payments that lost their bill this way are matched again.
+- **Closed accounts stop counting**: an account Akahu no longer lists is marked as such and left out of your budget
+  and net worth. Its transactions stay, and it counts again if you share it again.
+- **Paydays on the 1st or 2nd**: when a weekend moves payday back into the month before, the new pay starts that day.
+- **Merging categories** takes the parts of split purchases along, and a category used in a split can't be deleted.
+- **Short payee names**: a learned payee of three letters or fewer now matches whole words only, so "Z" no longer catches "Pizza Hut".
+
 ## 1.13.1
 
 - **Skipping a bill asks first**: pressing **Skip** now asks you to confirm, so a stray tap doesn't drop a bill from

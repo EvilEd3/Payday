@@ -28,7 +28,7 @@ from . import activity, akahu, data, history, mailer, mortgage, splits, themes, 
 from .bills import (APPROX_DAYS, match_pending, nearest_unpaid_due, occurrences, skipped_dates, suggest_bill,
                     valid_pattern)
 from .categorise import (categorise, rule_matches, find_partner, get_or_create_category, learn, link_transfer,
-                         pair_transfers, recategorise_all)
+                         pair_transfers, recategorise_all, whole_word)
 from .auth import _sign as auth_sign
 from .auth import (COOKIE, IDLE_HOURS, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS, any_users, backup_codes_left, bootstrap_admin,
                    check_totp, create_profile, create_user, current_profile, current_user, find_invite, hash_password,
@@ -37,12 +37,12 @@ from .auth import (COOKIE, IDLE_HOURS, PRE_COOKIE, PROFILE_COOKIE, SESSION_DAYS,
                    user_from_pre_cookie, verify_password)
 from .db import (AdminLog, SignIn, Account, Activity, Bill, BillSkip, Category, Event, EventItem, Goal, Invite, Loan, LoanEntry, LoanRate, Membership, NotifySent, PayeeName, PendingTransaction, Profile, PushDevice,
                  PropertyValue, Rule, Setting, Split, Transaction, User, current_engine, current_profile_id, engine_for, get_setting,
-                 init_db, set_setting, set_site_setting, site_engine, site_setting, use_profile)
+                 init_db, is_gone, set_setting, set_site_setting, site_engine, site_setting, use_profile)
 from .insights import (Ctx, bars, category_averages, category_limits, usual_spend, change, detect_subscriptions, donut,
                        needs_review_query, payee_detail, payee_groups, payee_key, period_summary, review_groups,
                        trends)
 from .forecast import (OWED_TYPES, usual_pay, day_rate_mode, day_rate_previews, DAY_RATES, build_forecast, max_forecast_offset, pay_changes, pay_overrides, account_balance, bank_balance, bill_accounts, bill_schedule, build_dashboard,
-                       counts_as_day_to_day)
+                       carried_bills, counts_as_day_to_day)
 from .periods import FREQUENCIES, get_cycle, pay_period, period_of
 
 TZ = ZoneInfo(os.getenv("TZ_NAME", "Pacific/Auckland"))
@@ -93,6 +93,8 @@ def bank_freshness(iso: str) -> str:
 
 
 def bank_stale(account) -> bool:
+    if is_gone(account):
+        return False  # there's nothing to wait for: it's shown as no longer listed instead
     if account.bank_status and account.bank_status != "ACTIVE":
         return True
     when = _refreshed(account.refreshed_txns)
@@ -128,6 +130,7 @@ def bank_data(accounts) -> dict | None:
 templates.env.filters["freshness"] = bank_freshness
 templates.env.filters["bank_data"] = bank_data
 templates.env.tests["stale"] = bank_stale
+templates.env.tests["gone"] = is_gone
 templates.env.filters["short"] = lambda d: d.strftime("%-d %b")
 templates.env.filters["long"] = lambda d: d.strftime("%A %-d %B")
 templates.env.filters["my"] = lambda d: d.strftime("%b %Y") if d else "–"
@@ -213,7 +216,8 @@ def catch_up_sync(pid: int) -> None:
         akahu.start_in_background("catch-up", pid)
 
 
-BILL_DATES_VERSION = "3"  # 2: weekend bills due the Monday after. 3: bills checked before transfers (re-match once)
+BILL_DATES_VERSION = "4"  # 2: weekend bills due the Monday after. 3: bills checked before transfers (re-match once).
+# 4: payments the bank replaced had lost their bill, and short learned payees match whole words (re-match once)
 
 
 def upgrade_bill_dates(s: Session) -> None:
@@ -221,7 +225,7 @@ def upgrade_bill_dates(s: Session) -> None:
     version = get_setting(s, "bill_dates_version")
     if version == BILL_DATES_VERSION:
         return
-    if version == "2":  # due dates unchanged: just re-match, so transfers that pay a bill get linked to it
+    if version in ("2", "3"):  # due dates unchanged: just re-match, so transfers that pay a bill get linked to it
         recategorise_all(s)
     elif s.exec(select(Bill)).first():
         bills = {b.id: b for b in s.exec(select(Bill))}
@@ -2266,8 +2270,12 @@ def goal_add_money(goal_id: int, amount: str = Form(""), action: str = Form("add
             g.manual_saved = round(max(v, 0), 2)
         else:
             g.manual_saved = round(max((g.manual_saved or 0) + (-abs(v) if action == "take" else abs(v)), 0), 2)
-        s.add(g)
         moved = round(g.manual_saved - was, 2)
+        if action != "set":  # counts towards this pay's share, so it isn't held back as well
+            start, _ = period_of(s, today())
+            g.pay_added = round((g.pay_added if g.pay_from == start else 0) + moved, 2)
+            g.pay_from = start
+        s.add(g)
         activity.record(s, "allocation", f"{activity.money(abs(moved))} {'put towards' if moved >= 0 else 'taken from'} {g.name}",
                         [f"Saved was {activity.money(was)}, now {activity.money(g.manual_saved)} of {activity.money(g.target)}"],
                         amount=moved, url=f"/goals#g-{g.id}")
@@ -2870,6 +2878,8 @@ def describe_rule(rule: Rule, accounts: dict) -> Markup:
     parts = []
     if rule.pattern.startswith("re:"):
         parts.append(f"matches <code>{escape(rule.pattern[3:])}</code>")
+    elif rule.pattern and whole_word(rule):
+        parts.append(f"has the word “{escape(rule.pattern)}”")
     elif rule.pattern:
         parts.append(f"contains “{escape(rule.pattern)}”")
     if rule.direction != "any":
@@ -3053,13 +3063,13 @@ def accounts_page(request: Request, s: Session = Depends(session)):
         rows = [a for a in accounts if a.type in types]
         placed |= {a.id for a in rows}
         if rows:
-            groups.append({"name": name, "rows": rows, "total": sum(d["balances"][a.id] for a in rows)})
+            groups.append({"name": name, "rows": rows, "total": sum(d["balances"][a.id] for a in rows if not is_gone(a))})
     other = [a for a in accounts if a.id not in placed]
     if other:
-        groups.append({"name": "Other", "rows": other, "total": sum(d["balances"][a.id] for a in other)})
+        groups.append({"name": "Other", "rows": other, "total": sum(d["balances"][a.id] for a in other if not is_gone(a))})
     return templates.TemplateResponse(request, "accounts.html", {
         "groups": groups, "balances": d["balances"], "forecast": d["forecast"], "counted": d["balance"],
-        "net": sum(d["balances"].values()), "count": len(accounts), "page": "accounts",
+        "net": sum(d["balances"][a.id] for a in accounts if not is_gone(a)), "count": len(accounts), "page": "accounts",
         "data": bank_data(accounts), "last_sync": get_setting(s, "last_sync")})
 
 
@@ -3131,7 +3141,7 @@ def _account_bills(s: Session, acc: Account) -> dict:
     mine = [b for b in bills if owners.get(b.id) == acc.id]
     now = today()
     start, end = period_of(s, now)
-    sched = [r for r in bill_schedule(s, start, end, now) if r["bill"].id in {b.id for b in mine}]
+    sched = [r for r in carried_bills(s, now) + bill_schedule(s, start, end, now) if r["bill"].id in {b.id for b in mine}]
     paid = {(t.bill_id, t.bill_due_date) for t in s.exec(select(Transaction).where(Transaction.bill_id != None))}  # noqa: E711
     pend = set(match_pending(s, mine)) | skipped_dates(s)  # skipped dates aren't coming either
     rows = []
@@ -3395,6 +3405,7 @@ def rename_category(cat_id: int, name: str = Form(...), merge: bool = Form(False
         for t in s.exec(select(Transaction).where(Transaction.category_id == cat.id)):
             t.category_id = other.id
             s.add(t)
+        splits.merge_category(s, cat.id, other.id)
         for r in s.exec(select(Rule).where(Rule.category_id == cat.id)):
             r.category_id = other.id
             s.add(r)
@@ -3418,6 +3429,7 @@ def delete_category(cat_id: int, s: Session = Depends(session)):
     cat = s.get(Category, cat_id)
     if cat and cat.name not in ("Income", "Transfer", "Uncategorised", "Bills") \
             and not s.exec(select(Transaction).where(Transaction.category_id == cat.id)).first() \
+            and not s.exec(select(Split).where(Split.category_id == cat.id)).first() \
             and not s.exec(select(Rule).where(Rule.category_id == cat.id)).first() \
             and not s.exec(select(Bill).where(Bill.category_id == cat.id)).first():
         s.delete(cat)

@@ -33,7 +33,8 @@ def test_a_skipped_date_is_not_counted_on_the_overview(session):
     session.add(BillSkip(bill_id=net.id, due_date=date(2026, 12, 10)))
     session.commit()
     d = build_dashboard(session, TODAY)
-    assert "Internet" not in [u["bill"].name for u in d["upcoming"]]
+    # (November's, never paid, is still owed from the last pay)
+    assert [u["due"] for u in d["upcoming"] if u["bill"].name == "Internet"] == [date(2026, 11, 10)]
     assert [(k["bill"].name, k["due"]) for k in d["skipped"]] == [("Internet", date(2026, 12, 10))]
     assert d["to_come"] == before["to_come"] - 90
     assert d["bills_total"] == before["bills_total"] - 90
