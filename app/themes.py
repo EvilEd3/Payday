@@ -87,14 +87,17 @@ def _block(tokens: dict, shared: dict, dark: bool, ahead: str = AHEAD[DEFAULT][0
     return f"{body} --shadow: {shadow}; color-scheme: {'dark' if dark else 'light'};"
 
 
-def stylesheet() -> str:
-    """Light rules, then dark rules: dark wins in Dark mode, or in Auto mode when the device is dark."""
+def stylesheet(extra: dict | None = None) -> str:
+    """Light rules, then dark rules: dark wins in Dark mode, or in Auto mode when the device is dark.
+    extra: more themes in the same shape as THEMES (installed theme packs), each with an "ahead" pair."""
+    all_themes = {**THEMES, **(extra or {})}
+    ahead = lambda key: AHEAD.get(key) or all_themes[key].get("ahead") or AHEAD[DEFAULT]  # noqa: E731
     out = ["/* Generated from app/themes.py. */"]
-    for key, t in THEMES.items():
+    for key, t in all_themes.items():
         light = f":root[data-theme={key}]" + (", :root:not([data-theme])" if key == DEFAULT else "")
-        out.append(f"{light} {{ {_block(t['light'], SHARED_LIGHT, False, AHEAD[key][0])} }}")
-    for key, t in THEMES.items():
-        dark = _block(t["dark"], SHARED_DARK, True, AHEAD[key][1])
+        out.append(f"{light} {{ {_block(t['light'], {**SHARED_LIGHT, **t.get('shared_light', {})}, False, ahead(key)[0])} }}")
+    for key, t in all_themes.items():
+        dark = _block(t["dark"], {**SHARED_DARK, **t.get('shared_dark', {})}, True, ahead(key)[1])
         auto = f":root[data-theme={key}]:not([data-mode=light]):not([data-mode=dark])"
         if key == DEFAULT:
             auto += ", :root:not([data-theme])"
@@ -107,7 +110,7 @@ CSS = stylesheet()
 VERSION = hashlib.sha256(CSS.encode()).hexdigest()[:10]
 
 
-def browser_colour(theme: str, mode: str) -> dict:
+def browser_colour(theme: str, mode: str, extra: dict | None = None) -> dict:
     """Background colours for the phone's address bar."""
-    t = THEMES.get(theme, THEMES[DEFAULT])
+    t = {**THEMES, **(extra or {})}.get(theme, THEMES[DEFAULT])
     return {"light": t["light"]["bg"], "dark": t["dark"]["bg"], "mode": mode}

@@ -1,0 +1,20 @@
+{
+  "id": "riso",
+  "label": "Riso",
+  "about": "Two inks, pink and blue, on grainy paper.",
+  "author": "Payday",
+  "light": {"bg": "#F6F1E6", "surface": "#FBF8F1", "sunk": "#EEE7D8", "ink": "#1D2A5C", "muted": "#59628E", "line": "#CDD1E8",
+            "bush": "#2457C5", "bush-soft": "#DCE5F8", "flax": "#B8287A", "flax-soft": "#FFE1F0",
+            "rata": "#D2233F", "rata-soft": "#FCDDE3", "on-bush": "#FBF8F1", "trend": "#FF4FA3", "c1": "#2457C5",
+            "c2": "#FF4FA3", "c3": "#7B5CD6", "c4": "#D2233F", "c5": "#1FA0B8", "c6": "#F08A24", "c7": "#9C2F8C", "c8": "#8F93AD"},
+  "dark": {"bg": "#11142E", "surface": "#191D42", "sunk": "#0D1027", "ink": "#F4EEF7", "muted": "#A6AAD0", "line": "#2C3367",
+           "bush": "#86A8FF", "bush-soft": "#1E2C66", "flax": "#FF7DC1", "flax-soft": "#4A1E3D",
+           "rata": "#FF6D80", "rata-soft": "#4B1B28", "on-bush": "#11142E", "trend": "#FF7DC1", "c1": "#86A8FF",
+           "c2": "#FF7DC1", "c3": "#B39BFF", "c4": "#FF6D80", "c5": "#5FD0E3", "c6": "#FFB066", "c7": "#E58AD6", "c8": "#A9ACC4"},
+  "ahead": ["#7B3FA8", "#C79BEB"],
+  "fonts": [
+    {"family": "Bricolage Grotesque", "file": "bricolage-grotesque.woff2", "weight": "400 800", "style": "normal"},
+    {"family": "Space Mono", "file": "space-mono-400.woff2", "weight": "400", "style": "normal"},
+    {"family": "Space Mono", "file": "space-mono-700.woff2", "weight": "700", "style": "normal"}
+  ]
+}

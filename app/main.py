@@ -24,7 +24,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import func, or_
 from sqlmodel import Session, delete as sql_delete, select
 
-from . import activity, akahu, data, history, mailer, mortgage, splits, themes, vault
+from . import activity, akahu, data, decorations, history, mailer, mortgage, splits, themepacks, themes, vault
 from .bills import (APPROX_DAYS, match_pending, nearest_unpaid_due, occurrences, skipped_dates, suggest_bill,
                     valid_pattern)
 from .categorise import (categorise, rule_matches, find_partner, get_or_create_category, learn, link_transfer,
@@ -255,6 +255,8 @@ def start_profile(pid: int) -> None:
 async def lifespan(_app):
     init_db()
     bootstrap_admin()
+    with Session(site_engine) as s:
+        themepacks.load(s)
     if not PUBLIC_URL:
         print("[payday] PUBLIC_URL isn't set, so Payday answers to any address. Set it to your https address "
               "before opening Payday to the internet.", flush=True)
@@ -278,7 +280,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
 # Reachable without signing in. Each of these checks its own proof (password, a 2FA step cookie or a one-time link).
 PUBLIC_PATHS = ("/login", "/setup", "/invite/", "/reset/", "/2fa/", "/manifest.webmanifest", "/sw.js", "/static/",
-                "/theme.css", "/favicon.ico", "/welcome", "/signup", "/verify/", "/forgot", "/legal/", "/help",
+                "/theme.css", "/theme-fonts/", "/favicon.ico", "/welcome", "/signup", "/verify/", "/forgot", "/legal/", "/help",
                 "/contact", "/updates")
 # Paths that work without a profile chosen.
 NO_PROFILE_PATHS = ("/site", "/me", "/logout", "/profiles/", "/no-profile")
@@ -450,7 +452,7 @@ def _harden(resp: Response, request: Request) -> Response:
                             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     if is_https(request):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
-    if not path.startswith("/static/") and path not in ("/manifest.webmanifest", "/sw.js", "/theme.css"):
+    if not path.startswith(("/static/", "/theme-fonts/")) and path not in ("/manifest.webmanifest", "/sw.js", "/theme.css"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -958,14 +960,16 @@ def site_approve(request: Request, user_id: int, s: Session = Depends(site_sessi
 # ---------- Your own settings ----------
 @app.post("/me")
 def save_prefs(request: Request, text_size: str = Form(""), theme: str = Form(""), mode: str = Form(""),
-               s: Session = Depends(site_session)):
+               appearance: bool = Form(False), decorations: bool = Form(False), s: Session = Depends(site_session)):
     user = s.get(User, request.state.user.id)
     if text_size in ("small", "normal", "large"):
         user.text_size = text_size
-    if theme in themes.THEMES:
+    if theme and themepacks.valid(theme) == theme:
         user.theme = theme
     if mode in themes.MODES:
         user.mode = mode
+    if appearance:  # the Appearance form was sent: an unticked box sends nothing
+        user.decorations = decorations
     s.add(user)
     s.commit()
     return _settings("you", msg="saved")
@@ -1309,13 +1313,33 @@ def rename_profile(request: Request, name: str = Form(...), s: Session = Depends
 
 @app.get("/theme.css")
 def theme_css():
-    return Response(themes.CSS, media_type="text/css", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    return Response(themepacks.css(), media_type="text/css", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
-templates.env.globals["theme_version"] = themes.VERSION
-templates.env.globals["THEMES"] = themes.THEMES
+@app.get("/theme-fonts/{pack}/{file}")
+def theme_font(pack: str, file: str):
+    data_ = themepacks.font_file(pack, file)
+    if data_ is None:
+        return Response(status_code=404)
+    return Response(data_, media_type="font/woff2", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+def theme_of(user) -> str:
+    """The theme to draw a page in: the person's own, or the default if theirs was uninstalled."""
+    return themepacks.valid(user.theme) if user else themes.DEFAULT
+
+
+def decoration():
+    """Today's holiday or season strip, for people who have decorations on."""
+    return decorations.for_day(today())
+
+
+templates.env.globals["theme_version"] = themepacks.version
+templates.env.globals["theme_choices"] = themepacks.choices
+templates.env.globals["theme_of"] = theme_of
+templates.env.globals["decoration"] = decoration
 templates.env.globals["MODES"] = themes.MODES
-templates.env.globals["browser_colour"] = themes.browser_colour
+templates.env.globals["browser_colour"] = lambda theme, mode: themes.browser_colour(theme, mode, themepacks.packs())
 
 
 # ---------- Install as an app ----------
@@ -3656,7 +3680,43 @@ def site_page(request: Request, s: Session = Depends(site_session)):
         "mine": {pid for pid, _, _ in request.state.profiles},
         "msg": request.query_params.get("msg", ""),
         "link": _shown_link(request),
+        "theme_packs": list(themepacks.packs().values()),
+        "theme_users": dict(s.exec(select(User.theme, func.count()).group_by(User.theme)).all()),
         "page": "site"})
+
+
+# ---------- Site owner: themes ----------
+@app.post("/site/themes")
+async def site_theme_install(request: Request, file: UploadFile, s: Session = Depends(site_session)):
+    raw = await file.read(themepacks.MAX_ZIP + 1)
+    try:
+        pack = themepacks.read_zip(raw)
+    except themepacks.BadPack as e:
+        return back(f"/site?{urlencode({'msg': 'badtheme', 'who': str(e)})}#themes")
+    replaced = themepacks.install(s, pack, request.state.user.username)
+    audit(s, request, "Updated a theme" if replaced else "Installed a theme", pack["label"])
+    s.commit()
+    return back(f"/site?{urlencode({'msg': 'themeupdated' if replaced else 'themeinstalled', 'who': pack['label']})}#themes")
+
+
+@app.post("/site/themes/{pack_id}/remove")
+def site_theme_remove(request: Request, pack_id: str, s: Session = Depends(site_session)):
+    pack = themepacks.packs().get(pack_id)
+    if not pack or pack.get("included"):
+        return back("/site#themes")
+    moved = themepacks.remove(s, pack_id)
+    audit(s, request, "Removed a theme", f"{pack['label']}, {moved} {'person' if moved == 1 else 'people'} moved to the default")
+    s.commit()
+    return back(f"/site?{urlencode({'msg': 'themeremoved', 'who': pack['label']})}#themes")
+
+
+@app.get("/site/themes/{pack_id}.zip")
+def site_theme_download(pack_id: str):
+    pack = themepacks.packs().get(pack_id)
+    if not pack:
+        return Response(status_code=404)
+    return Response(themepacks.to_zip(pack), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="payday-theme-{pack_id}.zip"'})
 
 
 @app.get("/site/households/{profile_id}")

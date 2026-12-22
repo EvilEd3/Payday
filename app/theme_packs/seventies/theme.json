@@ -1,0 +1,18 @@
+{
+  "id": "seventies",
+  "label": "Seventies",
+  "about": "Warm cream, brown, mustard and olive, with a striped sun.",
+  "author": "Payday",
+  "light": {"bg": "#F2E8D5", "surface": "#FBF5E9", "sunk": "#EADDC4", "ink": "#3A2618", "muted": "#776150", "line": "#E0D0B4",
+            "bush": "#56631F", "bush-soft": "#E4E2C0", "flax": "#A8650F", "flax-soft": "#F3DEB0",
+            "rata": "#B5432A", "rata-soft": "#F3D4C7", "on-bush": "#FBF5E9", "trend": "#2F6B66", "c1": "#56631F",
+            "c2": "#E3A72F", "c3": "#2F6B66", "c4": "#C2532F", "c5": "#8A5A8C", "c6": "#8C9A4A", "c7": "#D08A6A", "c8": "#9A8F7F"},
+  "dark": {"bg": "#1E150E", "surface": "#2A1E15", "sunk": "#160F0A", "ink": "#F2E8D5", "muted": "#BFA98C", "line": "#3F2F22",
+           "bush": "#B9C56C", "bush-soft": "#343A18", "flax": "#F0BE5A", "flax-soft": "#3F2F12",
+           "rata": "#F08B6B", "rata-soft": "#4A2418", "on-bush": "#1E150E", "trend": "#6FB7AE", "c1": "#B9C56C",
+           "c2": "#F0BE5A", "c3": "#6FB7AE", "c4": "#F08B6B", "c5": "#C49BC6", "c6": "#C7D28A", "c7": "#E8AE92", "c8": "#B8AD9C"},
+  "ahead": ["#2F6B66", "#6FB7AE"],
+  "fonts": [
+    {"family": "Recursive", "file": "recursive.woff2", "weight": "300 900", "style": "normal"}
+  ]
+}

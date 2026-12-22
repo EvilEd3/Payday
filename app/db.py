@@ -290,6 +290,7 @@ class User(SQLModel, table=True):
     privacy: bool = False  # blur amounts for this user
     theme: str = "bush"  # see app/themes.py
     mode: str = "auto"  # auto | light | dark
+    decorations: bool = True  # holiday and season decorations (app/decorations.py)
     totp_secret: str = ""  # encrypted with the site key
     totp_enabled: bool = False
     totp_last_step: int = 0  # a code can't be used twice
@@ -311,6 +312,15 @@ class SiteSetting(SQLModel, table=True):
     """Site-wide details the owner fills in (business name, contact email, sign-up mode...)."""
     key: str = Field(primary_key=True)
     value: str = ""
+
+
+class ThemePack(SQLModel, table=True):
+    """A theme the site owner installed (see app/themepacks.py). body is the checked pack as JSON, fonts included."""
+    id: str = Field(primary_key=True)
+    label: str = ""
+    body: str = ""
+    installed_at: Optional[datetime] = None
+    installed_by: str = ""
 
 
 class HeldUpload(SQLModel, table=True):
@@ -588,7 +598,7 @@ NEW_COLUMNS = {  # added to profile databases after the first release
 
 SITE_TABLES = [User.__table__, Profile.__table__, Membership.__table__, Invite.__table__,
                SiteSetting.__table__, PushDevice.__table__, NotifySent.__table__, HeldUpload.__table__,
-               SignIn.__table__, AdminLog.__table__]
+               SignIn.__table__, AdminLog.__table__, ThemePack.__table__]
 PROFILE_TABLES = [t for t in SQLModel.metadata.sorted_tables if t not in SITE_TABLES]
 SITE_COLUMNS = {
     "user": [("is_owner", "BOOLEAN NOT NULL DEFAULT 0"), ("totp_secret", "VARCHAR NOT NULL DEFAULT ''"),
@@ -597,6 +607,7 @@ SITE_COLUMNS = {
              ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("status", "VARCHAR NOT NULL DEFAULT 'active'"),
              ("terms_accepted_at", "TIMESTAMP"), ("signup_household", "VARCHAR NOT NULL DEFAULT ''"),
              ("badge_emoji", "VARCHAR NOT NULL DEFAULT ''"), ("badge_colour", "VARCHAR NOT NULL DEFAULT ''"),
+             ("decorations", "BOOLEAN NOT NULL DEFAULT 1"),
              ("last_signin_at", "TIMESTAMP"), ("last_seen_at", "TIMESTAMP")],
     "profile": [("last_active_at", "TIMESTAMP")],
     "membership": [("notify", "VARCHAR NOT NULL DEFAULT ''")],

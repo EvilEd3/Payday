@@ -2,8 +2,8 @@
 {% set more_pages = ['accounts', 'summary', 'calendar', 'payees', 'goals', 'events', 'settings', 'loans', 'site'] %}
 {% set prof = request.state.profile %}{% set profs = request.state.profiles %}
 <!doctype html>
-{% set bc = browser_colour(me.theme if me else 'bush', me.mode if me else 'auto') %}
-<html lang="en-NZ" class="size-{{ me.text_size if me else 'normal' }}" data-theme="{{ me.theme if me else 'bush' }}" data-mode="{{ me.mode if me else 'auto' }}">
+{% set th = theme_of(me) %}{% set bc = browser_colour(th, me.mode if me else 'auto') %}
+<html lang="en-NZ" class="size-{{ me.text_size if me else 'normal' }}" data-theme="{{ th }}" data-mode="{{ me.mode if me else 'auto' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Payday">
 <link rel="preload" href="/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/theme.css?v={{ theme_version }}">
+<link rel="stylesheet" href="/theme.css?v={{ theme_version() }}">
 <link rel="stylesheet" href="{{ asset('app.css') }}">
 <script src="{{ asset('app.js') }}" defer></script>
 </head>
@@ -95,7 +95,7 @@
 </div>
 {% endif %}
 
-<main>{% block content %}{% endblock %}</main>
+<main>{% if me and prof and me.decorations %}{% set deco = decoration() %}<div class="deco deco-{{ deco.key }}{{ ' holiday' if deco.holiday }}" aria-hidden="true"><span>{{ deco.label }}</span></div>{% endif %}{% block content %}{% endblock %}</main>
 <footer class="sitefoot"><nav aria-label="About"><a href="/help">Help</a><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/legal/security">Security</a><a href="/contact">Contact</a><a class="ver" href="/updates" data-version="{{ version }}" title="What’s new in each version">Payday {{ version }}</a></nav></footer>
 
 {% if me and prof %}

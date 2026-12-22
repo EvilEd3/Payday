@@ -1,0 +1,35 @@
+/* Seventies: flat colour, big soft corners, rounded type and a striped sun behind the pay card. */
+& { --r-control: 14px; --r-panel: 28px; --r-hero: 38px; }
+/* the pay card stays brown in light and dark */
+&, &[data-mode=dark] { --hero: #3A2618; --on-hero: #F2E8D5; }
+@media (prefers-color-scheme: dark) { &:not([data-mode=light]):not([data-mode=dark]) { --hero: #3A2618; --on-hero: #F2E8D5; } }
+body { font-family: "Recursive", system-ui, sans-serif; font-variation-settings: "CASL" 0.35; }
+h1, h2, h3, .brand, .pc-figure, .pc-week b, .pc-say { font-variation-settings: "CASL" 1; font-weight: 850; }
+.m { font-variation-settings: "MONO" 1, "CASL" 0; }
+.pc-figure.m, .pc-figure .m, .pc-week .m, h1 .m, h2 .m { font-variation-settings: "CASL" 1, "MONO" 0; }
+.topbar { border-bottom: 3px solid var(--ink); }
+.panel { border-color: transparent; box-shadow: none; }
+.paycard .pc-figure { color: #E3A72F; }
+.paycard.over .pc-figure { color: inherit; }
+.paycard::after {
+  inset: 17% -19% auto auto; width: 33%; opacity: .85; z-index: -1;
+  background: radial-gradient(circle, transparent 0 30%, #C2532F 30% 37%, transparent 37% 39.5%, #E3A72F 39.5% 46.5%,
+    transparent 46.5% 49%, #6E7A3A 49% 56%, transparent 56% 58.5%, #2F6B66 58.5% 65.5%, transparent 65.5%);
+}
+.pb-paid { background: #F2E8D5; }
+.pb-spent { background: #E3A72F; }
+.notice { border-radius: 18px; background: #E3A72F; color: #3A2618; }
+.notice strong { color: #3A2618; }
+.notice.warnnote { background: #E9B9A4; }
+.notice.warnnote strong { color: #8A2E17; }
+.chip { border-radius: 8px; }
+.side { background: #3A2618; border-right: 0; color: #F2E8D5; }
+.side .sg > a { color: #F2E8D5; }
+.side svg, .side .sg-h { color: #CDB898; }
+.side .sg > a:hover { background: #4C3424; }
+.side .sg > a[aria-current] { background: #E3A72F; color: #3A2618; border-radius: 14px; }
+.side .sg > a[aria-current] svg { color: #3A2618; }
+.side .sg + .sg, .side .sg.foot { border-color: #4C3424; }
+.tabbar { background: #3A2618; border: 0; border-radius: 24px 24px 18px 18px; }
+.tabbar > a, .tabbar summary { color: #CDB898; }
+.tabbar [aria-current], .tabbar details[open] > summary, .tabbar details.current > summary { color: #E3A72F; }
