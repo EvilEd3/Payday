@@ -1,0 +1,25 @@
+/* Riso: printed in two inks on rough paper. Outlined shapes, offset "misprinted" shadows, mono figures. */
+& { --r-control: 999px; --r-panel: 6px; --r-hero: 8px 36px 8px 36px; }
+body {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1  0 0 0 0 0.1  0 0 0 0 0.25  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E");
+}
+h1, h2, h3 { font-weight: 800; letter-spacing: -0.035em; }
+.section > h2, .pagehead h1 { text-decoration: underline 0.28em color-mix(in srgb, var(--flax) 35%, transparent); text-underline-offset: -0.05em; text-decoration-skip-ink: none; }
+.panel { border: 2px solid color-mix(in srgb, var(--bush) 70%, transparent); box-shadow: none; }
+.paycard { box-shadow: 7px 7px 0 var(--flax); }
+.paycard::after { background-image: radial-gradient(color-mix(in srgb, var(--flax) 70%, transparent) 30%, transparent 33%); background-size: 10px 10px; inset: -30% -10% auto auto; width: 45%; }
+.pc-figure { text-shadow: 0.05em 0.035em 0 color-mix(in srgb, var(--flax) 85%, transparent); letter-spacing: -0.06em; }
+.pc-week b { color: color-mix(in srgb, var(--on-hero) 70%, var(--flax)); }
+.notice { border-radius: 3px; border: 2px dashed var(--flax); background: var(--flax-soft); }
+.flash { border-radius: 3px; box-shadow: 4px 4px 0 var(--bush); }
+.chip { border: 1.5px solid currentColor; }
+.btn, button { box-shadow: 3px 3px 0 color-mix(in srgb, var(--flax) 80%, transparent); }
+.btn.quiet, button.quiet, button.icon, button.linkish, .menu button, .sheet button, .tabbar button { box-shadow: none; }
+.m { font-family: "Space Mono", ui-monospace, monospace; font-size: 0.94em; letter-spacing: -0.02em; }
+.pc-figure.m, .pc-figure .m, .pc-week .m, p .m, h1 .m, h2 .m { font-family: inherit; font-size: inherit; letter-spacing: inherit; }
+.brand span { color: var(--flax); text-shadow: 2px 1px 0 color-mix(in srgb, var(--bush) 80%, transparent); }
+.side .sg > a[aria-current] { background: var(--bush); color: var(--on-bush); border-radius: 999px; }
+.side .sg > a[aria-current] svg { color: var(--on-bush); }
+.tabbar { border: 2px solid var(--bush); border-radius: 999px; box-shadow: 4px 4px 0 var(--flax); }
+.tabbar [aria-current] { color: var(--flax); }

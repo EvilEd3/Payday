@@ -171,6 +171,22 @@ label.check { display: flex; align-items: center; gap: .55rem; color: var(--ink)
 
 main { max-width: 72rem; margin: 0 auto; padding: 1.5rem var(--gutter) 4rem; }
 
+/* holiday and season decorations (app/decorations.py): a strip of drawings along the top of the page */
+.deco { display: flex; justify-content: flex-end; align-items: center; height: 2.25rem; margin: -.6rem 0 .9rem;
+  background-repeat: repeat-x; background-position: left center; background-size: auto 2.25rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.deco span { margin-right: 6%; background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 99px;
+  font-size: .75rem; font-weight: 650; padding: .1rem .65rem; }
+.deco.holiday span { color: var(--ink); }
+.deco:not(.holiday) { opacity: .7; height: 1.75rem; background-size: auto 1.75rem; }
+.deco-christmas { background-image: url("deco/christmas.svg"); } .deco-newyear { background-image: url("deco/newyear.svg"); }
+.deco-waitangi { background-image: url("deco/waitangi.svg"); } .deco-easter { background-image: url("deco/easter.svg"); }
+.deco-anzac { background-image: url("deco/anzac.svg"); } .deco-matariki { background-image: url("deco/matariki.svg"); }
+.deco-guyfawkes { background-image: url("deco/guyfawkes.svg"); } .deco-summer { background-image: url("deco/summer.svg"); }
+.deco-autumn { background-image: url("deco/autumn.svg"); } .deco-winter { background-image: url("deco/winter.svg"); }
+.deco-spring { background-image: url("deco/spring.svg"); }
+@media print { .deco { display: none; } }
+
 .tabbar { display: none; }
 @media (max-width: 899px) {
   :root { --tabbar: 4rem; }

@@ -6,6 +6,19 @@ Note changes under **Unreleased** as they're made. When releasing, rename that h
 
 ## Unreleased
 
+## 1.15.0
+
+- **Themes you can install**: the site owner can install themes under **Households and sign-ins, Themes**, and
+  everyone on the site can pick one under **Settings, Your account, Appearance**. A theme is a .zip with its colours
+  for light and dark, its own fonts and extra styling; [docs/themes.md](docs/themes.md) explains how to make one, and
+  each included theme can be downloaded as a starting point. Removing a theme puts anyone using it back on the default.
+  Installed themes are kept in the site database, so a whole-site backup carries them.
+- **Two new themes included**: **Riso**, printed in pink and blue ink on grainy paper, and **Seventies**, warm cream,
+  brown, mustard and olive with a striped sun behind the pay card.
+- **Holiday and season decorations**: a strip along the top of each page for Christmas (pōhutukawa), New Year,
+  Waitangi Day, Easter, Anzac Day, Matariki and Guy Fawkes, and the New Zealand seasons in between. They're on to
+  start with; turn them off under **Settings, Your account, Appearance**.
+
 ## 1.14.0
 
 - **Left takes off goals and events**: the Overview's Left, and the amount a day that comes from it, now hold back what

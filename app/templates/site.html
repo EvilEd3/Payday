@@ -9,13 +9,17 @@
   'signedout': who ~ ' is signed out on every phone and browser.',
   'owner': who ~ ' is now an owner too. You’re still an owner.', 'notowner': who ~ ' is no longer an owner.',
   'revoked': 'Link revoked. It no longer works.',
-  'userdeleted': 'Login deleted.', 'saved': 'Saved.', 'approved': who ~ ' approved. Their household is ready.'} %}
+  'userdeleted': 'Login deleted.', 'saved': 'Saved.',
+  'themeinstalled': who ~ ' is installed. Everyone can choose it under Settings, Appearance.',
+  'themeupdated': who ~ ' is updated.',
+  'themeremoved': who ~ ' is removed. Anyone using it is back on the default theme.', 'approved': who ~ ' approved. Their household is ready.'} %}
 {% set bad = {'badname': 'Give the household a name.',
   'lastadmin': who ~ ' is the only admin of a household. Make someone else admin there first.',
   'lastowner': 'There has to be at least one owner.',
   'ownerdelete': who ~ ' is an owner. Remove them as owner first.',
   'badownerconfirm': 'Type ' ~ who ~ ' exactly to make them an owner.',
-  'badcode': 'Your password or code wasn’t right, so nothing was downloaded.'} %}
+  'badcode': 'Your password or code wasn’t right, so nothing was downloaded.',
+  'badtheme': 'That theme can’t be installed. ' ~ who} %}
 <div class="pagehead"><div><h1>Households and sign-ins</h1></div>
   <a class="btn quiet small" href="/site/details">Site details and sign-up</a></div>
 {% set info = site_info() %}
@@ -133,6 +137,31 @@
   <p class="muted small">Who created, deleted, invited and changed roles, and when. It never records money, accounts or transactions.</p>
   {% include "_admin_log.html" %}
   {% if log_count > log|length %}<p class="small"><a href="/site?log=all#log">Show all {{ log_count }}</a></p>{% endif %}
+</section>
+
+<section class="section" id="themes">
+  <h2>Themes</h2>
+  <p class="lede">Install a theme here and everyone on this site can choose it under Settings, Appearance. A theme is a .zip with its colours, fonts and styling; <a href="https://github.com/EvilEd3/Payday/blob/main/docs/themes.md">how to make one</a>. Download an included theme to start from.</p>
+  <div class="panel flush">
+    <table>
+      <thead><tr><th>Theme</th><th>In use by</th><th></th></tr></thead>
+      <tbody>
+      {% for p in theme_packs %}
+      <tr>
+        <td><strong>{{ p.label }}</strong>{% if p.included %} <span class="chip">Included</span>{% endif %}
+          <div class="sub muted">{{ p.about }}{% if p.author and not p.included %} · by {{ p.author }}{% endif %}</div></td>
+        <td>{{ theme_users.get(p.id, 0) }} {{ 'person' if theme_users.get(p.id, 0) == 1 else 'people' }}</td>
+        <td class="num"><a class="btn quiet small" href="/site/themes/{{ p.id }}.zip" download>Download</a>
+          {% if not p.included %}<form method="post" action="/site/themes/{{ p.id }}/remove" style="display:inline"><button class="danger small">Remove</button></form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="/site/themes" enctype="multipart/form-data" class="panel fields" style="margin-top:.75rem">
+    <label class="wide">Theme file (.zip) <input type="file" name="file" accept=".zip,application/zip" required></label>
+    <div class="wide"><button>Install theme</button> <span class="muted small">Installing a theme with the same id as one already installed updates it.</span></div>
+  </form>
 </section>
 
 <section class="section narrow">

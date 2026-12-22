@@ -531,11 +531,12 @@
 <section class="section">
   <h2>Appearance</h2>
   <form method="post" action="/me" class="panel" style="margin-top:.75rem">
+    <input type="hidden" name="appearance" value="1">
     <fieldset class="themes">
       <legend>Theme</legend>
-      {% for key, t in THEMES.items() %}
+      {% for key, t in theme_choices().items() %}
       <label class="theme-card">
-        <input type="radio" name="theme" value="{{ key }}" data-autosubmit {% if me.theme == key %}checked{% endif %}>
+        <input type="radio" name="theme" value="{{ key }}" data-autosubmit {% if theme_of(me) == key %}checked{% endif %}>
         <span class="swatch" aria-hidden="true">
           {% for m in ['light', 'dark'] %}{% set c = t[m] %}
           <span class="half" style="background:{{ c.bg }}">
@@ -558,6 +559,8 @@
         <select name="text_size" data-autosubmit>
           {% for v, l in [('small','Small'),('normal','Normal'),('large','Large')] %}<option value="{{ v }}" {% if me.text_size == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
         </select></label>
+      <label class="check wide"><input type="checkbox" name="decorations" value="1" data-autosubmit {% if me.decorations %}checked{% endif %}>
+        Holiday and season decorations <span class="muted small">A strip along the top of each page for Christmas, Matariki, Easter and other New Zealand days, and the seasons in between.</span></label>
     </div>
     <noscript><button style="margin-top:.75rem">Save</button></noscript>
   </form>

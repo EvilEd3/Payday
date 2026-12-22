@@ -23,7 +23,7 @@ and divides what's left by the days until you're paid again.
 - **Loans**: mortgages, car and personal loans with weekly, fortnightly or monthly repayments. History import, payoff forecasts, extra-repayment and refix what-ifs, equity or a car's resale value, and milestones.
 - **Households**: invite your partner as an admin or a viewer; one login can belong to several households. The owner manages every household and sign-in from one page, seeing when each is used but never its money.
 - **Secure by default**: two-step sign-in for everyone, encrypted bank tokens, backups you can lock with a passphrase.
-- Light and dark themes in five colour schemes, a badge of your own, works on phones, installs as an app.
+- Light and dark themes in five colour schemes plus Riso and Seventies, themes the owner can install ([make your own](docs/themes.md)), holiday and season decorations for New Zealand, a badge of your own, works on phones, installs as an app.
 
 | | |
 |---|---|
